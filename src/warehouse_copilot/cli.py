@@ -28,7 +28,8 @@ def main(argv=None) -> int:
         s.add_argument("--as-of", type=lambda v: date.fromisoformat(v).isoformat(), metavar="YYYY-MM-DD",
                        help="replay the data as it looked at the start of this day")
         if n in ("eval", "chat"):
-            s.add_argument("--planner", choices=("rules", "llm", "hybrid"), default="rules",
+            s.add_argument("--planner", choices=("rules", "llm", "hybrid"),
+                           default="hybrid" if n == "chat" else "rules",
                            help="hybrid: a local LLM, with the rules as backup if it is unavailable (see README)")
         if n == "chat":
             s.add_argument("--db", help="DuckDB file that keeps approved expedites "

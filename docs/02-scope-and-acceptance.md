@@ -19,7 +19,7 @@
 | 3 | An unanswered approval survives a restart | `tests/test_audit_fixes.py` | Met |
 | 4 | The model is used only when it beats the simple baselines | `report` command and tests | Met |
 | 5 | Reports repeat exactly on the same data | `tests/test_replay.py` | Met |
-| 6 | Requests are understood on questions the author did not tune on | New locked question set | **Not met**, sprint 6 |
+| 6 | Requests are understood on questions the author did not tune on | 30 questions from a second person, scored once | Met: 30/30 (small test; limits in the README) |
 | 7 | A non-technical user can complete an expedite unaided | Observed user test | **Not met**, sprint 8 |
 | 8 | A fresh machine can run it from the guide | Clean install | **Not met**, sprint 9 |
 

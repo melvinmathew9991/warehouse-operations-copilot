@@ -7,7 +7,9 @@
 | **Old data (2016-2018)** | Patterns may not hold today | Retrain and re-test on current data before real use |
 | **Requests can be misread** | The wrong order could be proposed | Approval shows the full order ID; negated, bulk and multi-order requests are blocked |
 | **Approver names are not verified** | The record is not strong evidence | Logins and roles in sprint 8 |
-| **LLM planner never run live** | Quality, speed and cost are unknown | Measure against the rule planner in sprint 6 |
+| **LLM tested on few questions, one laptop** | Real staff may phrase things differently | Collect real messages in a pilot and re-test; rules take over if the model is unavailable |
+| **Model licence not checked** | It may limit commercial use | Check the licence of the exact model before paid work |
+| **No date filter** | "Late this week" gets all-time figures | Say so to users; add a filter if the client needs it |
 | **One chat per database file** | Teams cannot share it | Replace with a service in sprint 8 |
 | **Abandoned orders have no delivery date** | The late rate is understated | Stated in the README; revisit in sprint 7 |
 

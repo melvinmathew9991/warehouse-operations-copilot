@@ -128,7 +128,7 @@ def test_unanswered_chat_approval_is_asked_again_after_restart(raw, tmp_path, mo
                 raise EOFError                             # window closed at the prompt
             return a
         monkeypatch.setattr("builtins.input", fake)
-        assert main(["chat", "--raw", str(raw), "--db", str(db), "--user", "dana"]) == 0
+        assert main(["chat", "--raw", str(raw), "--db", str(db), "--user", "dana", "--planner", "rules"]) == 0
         with duckdb.connect(str(db)) as con:
             n = con.execute("select count(*) from actions").fetchone()[0]
         return n, capsys.readouterr().out
