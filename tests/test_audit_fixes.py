@@ -33,7 +33,7 @@ def test_listed_ids_can_be_pasted_back(agent, cfg):
 
 
 @pytest.mark.parametrize("q", [f"don't expedite {A}", f"Do not rush {A}", f"please never fast-track {A}",
-                               f"dont expedite {A}", f"don\u2019t ever expedite {A}", f"expedite {A} and {B}"])
+                               f"dont expedite {A}", f"leave {A} alone, no rush needed", f"don\u2019t ever expedite {A}", f"expedite {A} and {B}"])
 def test_negated_or_multiple_expedites_are_never_proposed(q):
     assert RulePlanner().plan(q).intent in ("refuse", "clarify")
     assert says({"intent": "expedite_order", "order_id": A}).plan(q).intent in ("refuse", "clarify")
@@ -58,7 +58,7 @@ def test_state_filter_is_understood(q, state):
 def test_unknown_place_is_questioned_and_filter_is_always_shown(agent, cfg):
     assert RulePlanner().plan("late orders in Lisbon").intent == "clarify"
     assert "all states" in agent.invoke({"query": "late orders"}, cfg)["response"]
-    assert says({"intent": "at_risk_orders", "state": "Sao Paulo"}).plan("x").state == "SP"
+    assert says({"intent": "at_risk_orders", "state": "Sao Paulo"}).plan("late in sao paulo").state == "SP"
 
 
 def test_top_zero_asks_instead_of_crashing():

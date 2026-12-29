@@ -20,7 +20,7 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 |---|---|
 | Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 78 tests pass, ruff clean.** |
 | Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
-| LLM planner (`--llm`, Ollama) | **Never run against a live model.** Tested only with a mocked HTTP endpoint (valid JSON, garbage, invented order id, HTTP error). |
+| LLM planner (`--planner llm` or `hybrid`, Ollama) | Run on three local models with 80 development questions; the locked final test is **not run yet**, so rules stay the default. CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
 | Tracing | Each run returns a per-node trace in its state. **No Langfuse/OpenTelemetry integration was built.** |
 
@@ -51,7 +51,8 @@ warehouse-copilot eval   --raw /tmp/olist      # planner + gate evaluation
 warehouse-copilot chat   --raw /tmp/olist      # interactive; expedite asks you to approve
 pytest
 ```
-Real data: same commands with `--raw data/raw`. Optional LLM routing: `chat --llm` (Ollama on localhost:11434, model `llama3.2:3b`).
+Real data: same commands with `--raw data/raw`. Optional LLM routing: `chat --planner hybrid` (rules first) or `--planner llm`, using Ollama on localhost:11434 and `qwen2.5:7b-instruct`;
+set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatible server or model.
 
 `chat` saves approved expedites in the `actions` table of `warehouse_copilot.duckdb`, inside the `--raw` folder
 (change it with `--db <file>`). They are kept between sessions; one chat can use the file at a time. Each record names the approver: your OS account, or `--user <name>`
