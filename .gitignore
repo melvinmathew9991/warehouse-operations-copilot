@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+data/raw/
+data/processed/
+artifacts/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+mlruns/
+.env
+
+# saved expedites and pending approvals (chat --db can put them anywhere)
+*.duckdb
+*.duckdb.wal
+*.pending.sqlite*
