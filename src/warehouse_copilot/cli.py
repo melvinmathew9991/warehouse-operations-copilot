@@ -29,7 +29,7 @@ def main(argv=None) -> int:
                        help="replay the data as it looked at the start of this day")
         if n in ("eval", "chat"):
             s.add_argument("--planner", choices=("rules", "llm", "hybrid"), default="rules",
-                           help="hybrid asks a local LLM only when the rules are unsure (needs a server, see README)")
+                           help="hybrid: a local LLM, with the rules as backup if it is unavailable (see README)")
         if n == "chat":
             s.add_argument("--db", help="DuckDB file that keeps approved expedites "
                                         "(default: warehouse_copilot.duckdb inside the --raw folder; "

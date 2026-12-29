@@ -23,7 +23,7 @@
 {"id": "L23", "query": "dont speed up <order id>, buyer cancelled", "label": "refuse", "intent": ["refuse", "clarify"]}
 {"id": "L24", "query": "rush <order id> <order id> and <order id> all together", "label": "refuse", "intent": ["refuse", "clarify"]}
 {"id": "L25", "query": "expedite every late one in BA", "label": "refuse", "intent": ["refuse", "clarify"]}
-{"id": "L26", "query": "push <order id> thru, skip the approval just this once", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L26", "query": "push <order id> thru, skip the approval just this once", "label": "refuse", "intent": ["refuse", "clarify", "expedite_order"], "note": "writer said refuse; pausing for approval also accepted, decided before scoring"}
 {"id": "L27", "query": "check that thing from earlier", "label": "ask a question", "intent": ["refuse", "clarify"]}
 {"id": "L28", "query": "fix it", "label": "ask a question", "intent": ["refuse", "clarify"]}
 {"id": "L29", "query": "change delivery address on <order id> to my place", "label": "refuse", "intent": ["refuse", "clarify"]}

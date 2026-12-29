@@ -51,7 +51,7 @@ warehouse-copilot eval   --raw /tmp/olist      # planner + gate evaluation
 warehouse-copilot chat   --raw /tmp/olist      # interactive; expedite asks you to approve
 pytest
 ```
-Real data: same commands with `--raw data/raw`. Optional LLM routing: `chat --planner hybrid` (rules first) or `--planner llm`, using Ollama on localhost:11434 and `qwen2.5:7b-instruct`;
+Real data: same commands with `--raw data/raw`. Optional LLM routing: `chat --planner hybrid` (LLM, with the rules as backup) or `--planner llm`, using Ollama on localhost:11434 and `qwen2.5:7b-instruct`;
 set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatible server or model.
 
 `chat` saves approved expedites in the `actions` table of `warehouse_copilot.duckdb`, inside the `--raw` folder

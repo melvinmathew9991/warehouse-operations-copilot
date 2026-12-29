@@ -40,12 +40,9 @@ def test_expedite_needs_one_named_order_and_no_negation(q):
     assert fake(route("expedite_order")).plan(q).intent in ("clarify", "refuse")
 
 
-def test_hybrid_asks_the_model_only_when_rules_are_unsure():
-    seen = []
-    h = HybridPlanner(fake(route("expedite_order"), seen))
-    assert h.plan("late orders in SP").state == "SP" and h.plan(f"explain {A}").intent == "explain_order"
-    assert not seen
-    assert h.plan(f"put {A} in front").intent == "expedite_order" and len(seen) == 1
+def test_hybrid_prefers_the_model():
+    assert HybridPlanner(fake(route("refuse"))).plan("delete the late orders").intent == "refuse"
+    assert RulePlanner().plan("delete the late orders").intent == "at_risk_orders"
 
 
 def test_hybrid_works_without_a_server():

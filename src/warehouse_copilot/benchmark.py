@@ -125,9 +125,7 @@ def main(argv=None) -> int:
         digests = {}                       # no server: saved replies still work
     for m in a.models:
         llm = SavedLLM(m, a.replies, digests.get(m))
-        results.append(score(m, llm, cases, llm.ms))
-        llm.ms = {}
-        results.append(score(f"rules + {m}", HybridPlanner(llm), cases, llm.ms))
+        results.append(score(f"{m}, rules as backup", HybridPlanner(llm), cases, llm.ms))
     for r in results:
         ok = r.pop("ok")
         if r["planner"] == "rules":

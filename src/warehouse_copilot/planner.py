@@ -3,7 +3,7 @@
 * RulePlanner: deterministic keyword/regex rules. Used by tests, CI and the offline demo.
 * LLMPlanner: asks an OpenAI-compatible server (e.g. Ollama) to classify the message against a strict
   schema, then keeps only what the message itself supports. Unusable output is a refusal, never an action.
-* HybridPlanner: the rules, with the LLM only for messages the rules do not recognise.
+* HybridPlanner: the LLM, with the rules as backup when it is unavailable.
 
 Either way the planner only *proposes*. What may run, and whether a write needs approval, is
 decided by the graph and the tools, not by the planner."""
@@ -95,15 +95,7 @@ class RulePlanner:
     KPI = re.compile(r"\b(kpi|summary|overview|late rate|how are we doing|how is the business|how\'s the business|overall|performance|health)\b", re.I)
 
     def plan(self, query: str) -> Plan:
-        return self.match(query)[0]
-
-    def match(self, query: str) -> tuple[Plan, bool]:
-        """(plan, sure). Not sure: no rule recognised the message, or it only contained an order id."""
-        plan = self._match(query.strip())
-        guessed = plan.intent == "explain_order" and not self.EXPLAIN.search(query)
-        return plan, not (guessed or plan.note == HELP)
-
-    def _match(self, q: str) -> Plan:
+        q = query.strip()
         ids = order_ids(q)
         top = TOPN.search(q)
         limit = int(top.group(1) or top.group(2)) if top else None
@@ -188,7 +180,7 @@ class LLMPlanner:
     WAREHOUSE_LLM_URL / WAREHOUSE_LLM_MODEL, so swapping the model needs no code change."""
 
     def __init__(self, base_url: str | None = None, model: str | None = None,
-                 client: httpx.Client | None = None, timeout: float = 10.0):
+                 client: httpx.Client | None = None, timeout: float = 5.0):
         base_url = base_url or os.environ.get("WAREHOUSE_LLM_URL", "http://localhost:11434/v1")
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model or os.environ.get("WAREHOUSE_LLM_MODEL", "qwen2.5:7b-instruct")
@@ -265,12 +257,11 @@ def _said_limit(limit: int | None, query: str) -> int | None:
 
 
 class HybridPlanner:
-    """Rules first; the model is asked only when the rules are unsure. If the model is missing, slow or
-    unusable, the rules' own answer stands, so the assistant works without any LLM."""
+    """LLM first, rules as backup: if the model is missing, slow or unusable, the rules answer instead,
+    so the assistant works without any LLM."""
 
     def __init__(self, llm: LLMPlanner, rules: RulePlanner | None = None):
         self.llm, self.rules = llm, rules or RulePlanner()
 
     def plan(self, query: str) -> Plan:
-        plan, sure = self.rules.match(query)
-        return plan if sure else (self.llm.try_plan(query) or plan)
+        return self.llm.try_plan(query) or self.rules.plan(query)
