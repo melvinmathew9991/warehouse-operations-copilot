@@ -23,16 +23,20 @@ Replay of past dates, a promised-time baseline, stalled orders separated, and re
 **Result:** late rate corrected from 8.1% to 6.8%, holdout AUC from 0.748 to 0.720; 78 tests.
 **Left open:** small eval set (sprint 6), uneven estimate ranges, model choice and score sharing one holdout (sprint 7).
 
-## Current
-
 ### Sprint 5: Freelance pack and Git
 Repository, CI on Python 3.11 and 3.12, and these documents.
+
+### Sprint 6: LLM and evaluation
+Three local models compared with the rules on 80 development questions; the best one scored once on 30 final questions.
+Replies are also checked against the raw data.
+**Result:** `qwen2.5:7b-instruct` 30/30 vs rules 20/30, under 1 second, no API cost; now the chat default. 100 tests.
+**Changed from the plan:** LLM first with rules as backup, not rules first, because the rules can be confidently wrong.
+**Left open:** small test set, no date filter.
 
 ## Planned
 
 | Sprint | Goal | Done when |
 |---|---|---|
-| 6. LLM and evaluation | Live LLM planner; 100+ new questions with a locked test set | Rules and LLM are compared on accuracy, speed and cost |
 | 7. Better risk model | Seller history, distance, days since purchase; tuned on past data only | It beats the baselines on most replay dates, or we report that it does not |
 | 8. Client-ready app | API and web screen, logins and roles | A non-technical person completes an expedite unaided |
 | 9. Deploy and monitor | Docker, hosted demo, logs, traces, drift alerts | A fresh machine can run it from the guide |

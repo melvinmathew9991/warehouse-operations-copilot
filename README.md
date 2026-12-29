@@ -18,9 +18,9 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 
 | Item | Status |
 |---|---|
-| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 78 tests pass, ruff clean.** |
+| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 100 tests pass, ruff clean.** |
 | Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
-| LLM planner (`--llm`, Ollama) | **Never run against a live model.** Tested only with a mocked HTTP endpoint (valid JSON, garbage, invented order id, HTTP error). |
+| LLM planner (Ollama) | **Run** on three local models, on one laptop (RTX 4060, 8 GB). CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
 | Tracing | Each run returns a per-node trace in its state. **No Langfuse/OpenTelemetry integration was built.** |
 
@@ -51,7 +51,10 @@ warehouse-copilot eval   --raw /tmp/olist      # planner + gate evaluation
 warehouse-copilot chat   --raw /tmp/olist      # interactive; expedite asks you to approve
 pytest
 ```
-Real data: same commands with `--raw data/raw`. Optional LLM routing: `chat --llm` (Ollama on localhost:11434, model `llama3.2:3b`).
+Real data: same commands with `--raw data/raw`. 
+**Local LLM.** `chat` uses `qwen2.5:7b-instruct` through [Ollama](https://ollama.com) to understand messages
+(`ollama pull qwen2.5:7b-instruct`). Without it, chat falls back to keyword rules; `--planner rules` skips the LLM.
+Set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatible server or model.
 
 `chat` saves approved expedites in the `actions` table of `warehouse_copilot.duckdb`, inside the `--raw` folder
 (change it with `--db <file>`). They are kept between sessions; one chat can use the file at a time. Each record names the approver: your OS account, or `--user <name>`
@@ -92,6 +95,27 @@ Replay check: open orders not yet due on each date, scored with that day's model
 | 2018-08-01 | 1,834 | 8.0% | 0.60 | 16.9% | LightGBM |
 
 **Expect about 0.6-0.7 in use**: this is the more realistic test, and on two of the four dates a simple baseline beat LightGBM. Orders never delivered are left out of it.
+
+## Results: understanding requests
+
+| Planner | 80 development questions | 30 final questions, scored once | Unrequested expedites | 95% of replies within |
+|---|---|---|---|---|
+| Keyword rules | 41 (51%) | 20 (67%) | 0 | instant |
+| **`qwen2.5:7b-instruct`, rules as backup** | 76 (95%) | **30 (100%; 95% interval 89-100%)** | 0 | 0.97 s |
+| `llama3.2:3b` | 67 (84%) | not entered | 0 | 0.51 s |
+| `llama3.1:8b` | 67 (84%) | not entered | 0 | 1.28 s |
+
+Gain over rules on the final questions: +17 to +50 points (95% bootstrap interval). The pass rules (gain above zero, no
+unrequested expedites, 95% of replies within 5 s) were set before the run. Recheck without a GPU:
+`python -m warehouse_copilot.benchmark --split locked --final --models qwen2.5:7b-instruct` uses the saved replies in `evals/`.
+
+**Read with care:** 30 questions is a small test. They came from someone else, but the author of the prompt saw them before
+tuning (they were frozen in Git first and not used to tune). One label was widened before scoring: a request to "skip
+the approval" may also be proposed, because the approval step still applies. Under the
+original label the LLM would score 29/30 (the rules stay at 20/30). The final questions are now used up; write new ones for the next change.
+
+The numbers in replies are checked separately: `tests/test_answers.py` recomputes them from the raw CSVs. The assistant has
+no date filter, so "late this week" is answered with all-time figures.
 
 ## Results on the synthetic fixture
 

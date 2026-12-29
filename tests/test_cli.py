@@ -9,7 +9,7 @@ def test_chat_keeps_approved_expedites_between_sessions(raw, tmp_path, monkeypat
     def chat(*answers):
         it = iter([*answers, ""])
         monkeypatch.setattr("builtins.input", lambda prompt="": next(it))
-        assert main(["chat", "--raw", str(raw), "--db", str(db), "--user", "dana"]) == 0
+        assert main(["chat", "--raw", str(raw), "--db", str(db), "--user", "dana", "--planner", "rules"]) == 0
         with duckdb.connect(str(db)) as con:
             return con.execute("select order_id, action, approved_by from actions").fetchall()
 

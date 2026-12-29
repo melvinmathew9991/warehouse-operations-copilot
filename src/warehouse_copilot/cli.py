@@ -28,7 +28,9 @@ def main(argv=None) -> int:
         s.add_argument("--as-of", type=lambda v: date.fromisoformat(v).isoformat(), metavar="YYYY-MM-DD",
                        help="replay the data as it looked at the start of this day")
         if n in ("eval", "chat"):
-            s.add_argument("--llm", action="store_true", help="use the Ollama planner (needs a server)")
+            s.add_argument("--planner", choices=("rules", "llm", "hybrid"),
+                           default="hybrid" if n == "chat" else "rules",
+                           help="hybrid: a local LLM, with the rules as backup if it is unavailable (see README)")
         if n == "chat":
             s.add_argument("--db", help="DuckDB file that keeps approved expedites "
                                         "(default: warehouse_copilot.duckdb inside the --raw folder; "
@@ -56,9 +58,16 @@ def main(argv=None) -> int:
         print(f"cannot use this data: {e}", file=sys.stderr)
         return 1
     planner = None
-    if getattr(a, "llm", False):
-        from .planner import LLMPlanner
-        planner = LLMPlanner()
+    if getattr(a, "planner", "rules") != "rules":
+        from .planner import HybridPlanner, LLMPlanner
+        llm = LLMPlanner()
+        print(f"Loading {llm.model}...", file=sys.stderr)
+        if not llm.warm_up():
+            print(f"No usable LLM at {llm.url}; "
+                  + ("using rules only." if a.planner == "hybrid" else "cannot continue."), file=sys.stderr)
+            if a.planner == "llm":
+                return 1
+        planner = HybridPlanner(llm) if a.planner == "hybrid" else llm
     if a.cmd == "report":
         print(json.dumps(ctx.reports, indent=2, default=str))
         return 0
