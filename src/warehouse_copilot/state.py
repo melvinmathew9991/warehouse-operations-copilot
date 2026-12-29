@@ -12,10 +12,19 @@ from .mart import OPEN_STATUSES, build_mart
 
 @dataclass
 class AppContext:
-    con: object
+    db: object
     imputer: dims.DimImputer
     delay_model: delay.DelayModel
     reports: dict
+
+    @property
+    def con(self):
+        """A fresh cursor each time. One DuckDB connection refuses overlapping calls, and the web app and
+        the MCP server both answer several requests at once."""
+        return self.db.cursor()
+
+    def close(self) -> None:
+        self.db.close()
 
     @classmethod
     def build(cls, raw_dir: Path, db_path: str = ":memory:", as_of: str | None = None) -> AppContext:

@@ -6,11 +6,12 @@
 | **Data licence.** Olist is reported as CC BY-NC-SA 4.0, not yet confirmed on Kaggle | Non-commercial terms would rule out paid use | Never commit the data; use a client's own data for paid work |
 | **Old data (2016-2018)** | Patterns may not hold today | Retrain and re-test on current data before real use |
 | **Requests can be misread** | The wrong order could be proposed | Approval shows the full order ID; negated, bulk and multi-order requests are blocked |
-| **Approver names are not verified** | The record is not strong evidence | Logins and roles in sprint 8 |
+| **Terminal chat approver names are not verified** | That record is weak evidence | Use the web app, which has logins and roles; keep the chat for development |
 | **LLM tested on few questions, one laptop** | Real staff may phrase things differently | Collect real messages in a pilot and re-test; rules take over if the model is unavailable |
 | **Model licence not checked** | It may limit commercial use | Check the licence of the exact model before paid work |
 | **No date filter** | "Late this week" gets all-time figures | Say so to users; add a filter if the client needs it |
-| **One chat per database file** | Teams cannot share it | Replace with a service in sprint 8 |
+| **The web app runs on one computer without HTTPS** | Passwords would be exposed on a network | It accepts local connections only until sprint 9 |
+| **One GPU answers one assistant question at a time** | Busy teams would wait | Other pages are unaffected; measure under load in sprint 9 |
 | **Abandoned orders have no delivery date** | The late rate is understated | Stated in the README; revisit in sprint 7 |
 
 ## Assumptions

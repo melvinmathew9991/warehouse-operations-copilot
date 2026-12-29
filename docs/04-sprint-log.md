@@ -33,12 +33,19 @@ Replies are also checked against the raw data.
 **Changed from the plan:** LLM first with rules as backup, not rules first, because the rules can be confidently wrong.
 **Left open:** small test set, no date filter.
 
+## Current
+
+### Sprint 8: Client-ready app (moved ahead of sprint 7)
+Web app with logins, two roles, order pages, assistant, approvals and an audit log. Moved forward because it fixes the
+one-user limit and unverified approvers.
+**Found on the way:** sharing one database connection made 44 of 120 parallel requests fail. Fixed; now 0 of 240.
+**Still to do:** watch one to three people use it without help.
+
 ## Planned
 
 | Sprint | Goal | Done when |
 |---|---|---|
 | 7. Better risk model | Seller history, distance, days since purchase; tuned on past data only | It beats the baselines on most replay dates, or we report that it does not |
-| 8. Client-ready app | API and web screen, logins and roles | A non-technical person completes an expedite unaided |
 | 9. Deploy and monitor | Docker, hosted demo, logs, traces, drift alerts | A fresh machine can run it from the guide |
 | 10. Client integration | Mock warehouse system, second data format, runbook | A second dataset works without changing core code |
 | 11. Portfolio launch | Case study, demo video, proposal template | Published and reviewed |

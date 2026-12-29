@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "_rows.html" as r %}{% block title %}Orders{% endblock %}
+{% block main %}
+<h1>Orders</h1>
+<div class="bar">
+  <form method="get" action="/orders" class="inline"><input type="hidden" name="tab" value="{{ tab }}">
+    <label>Going to <select name="state" data-autosubmit><option value="">All states</option>
+    {% for c, n in states.items() %}<option value="{{ c }}" {% if c == state %}selected{% endif %}>{{ n }} ({{ c }})</option>{% endfor %}</select></label>
+    <button class="quiet">Show</button></form>
+  <form method="get" action="/find" class="inline"><label>Order ID <input name="order_id" required size="34"></label><button class="quiet">Find</button></form>
+</div>
+<nav class="tabs" aria-label="Order groups">
+  {% for k, n in tabs.items() %}<a href="{{ link(tab=k, p=1) }}" {% if k == tab %}aria-current="true"{% endif %}>{{ n }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}
+</nav>
+<p class="help">{% if tab == "late" %}Past the promised date and not delivered. Most overdue first.
+{% elif tab == "risk" %}Not due yet. Highest risk of arriving late first. The risk is an estimate from past orders, not a certainty.
+{% else %}More than {{ stalled_days }} days past the promised date. These are probably lost or abandoned and need investigating, not expediting.{% endif %}</p>
+{{ r.table(rows, active) }}
+{% if last > 1 %}<nav class="pages" aria-label="Pages">{% if p > 1 %}<a href="{{ link(p=p-1) }}">Previous</a>{% endif %}<span>Page {{ p }} of {{ last }}</span>{% if p < last %}<a href="{{ link(p=p+1) }}">Next</a>{% endif %}</nav>{% endif %}
+{% endblock %}

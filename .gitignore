@@ -14,3 +14,8 @@ mlruns/
 *.duckdb
 *.duckdb.wal
 *.pending.sqlite*
+
+# web app accounts, requests and audit log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

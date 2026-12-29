@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% from "base.html" import csrf with context %}{% import "_rows.html" as r %}{% block title %}Assistant{% endblock %}
+{% block main %}
+<h1>Assistant</h1>
+<p class="help">Ask about late or at-risk orders, one order, products with missing sizes, or overall numbers. It cannot filter by date, change orders or contact anyone.</p>
+{% if thanks %}<p class="note good" role="status">Thank you. Your message was saved so the assistant can be improved. Try asking in other words, or use the Orders page.</p>{% endif %}
+<form method="post" action="/assistant" class="ask">{{ csrf() }}
+  <label for="message">Your question</label>
+  <div><input id="message" name="message" maxlength="500" value="{{ message or '' }}" required autofocus placeholder="e.g. late orders in SP"><button>Ask</button></div>
+</form>
+{% if plan %}
+<section class="card" aria-live="polite">
+  <p class="help">I understood: <strong>{{ understood }}</strong></p>
+  {% if plan.intent == "at_risk_orders" and res.orders is defined %}{{ r.table(res.orders, active) }}
+    <p class="help">Showing {{ res.count }} of {{ res.not_yet_due_total if plan.not_yet_due_only else res.late_total + res.not_yet_due_total }}. <a href="/orders?tab={{ 'risk' if plan.not_yet_due_only else 'late' }}&state={{ plan.state or '' }}">See all in Orders</a></p>
+  {% elif plan.intent == "expedite_order" %}
+    <p>To ask for order <span class="id">{{ plan.order_id }}</span> to be expedited, give a reason on its page. Nothing has been requested yet.</p>
+    <p><a class="button" href="/orders/{{ plan.order_id }}#request">Continue to the request</a></p>
+  {% else %}<p class="answer">{{ text[0]|upper }}{{ text[1:] }}</p>{% if plan.intent == "explain_order" and "error" not in res %}<p><a href="/orders/{{ plan.order_id }}">Open this order</a></p>{% endif %}{% endif %}
+  <form method="post" action="/assistant/feedback">{{ csrf() }}<input type="hidden" name="message" value="{{ message }}"><input type="hidden" name="understood" value="{{ understood }}"><button class="quiet">This isn't what I meant</button></form>
+</section>
+{% endif %}
+{% endblock %}

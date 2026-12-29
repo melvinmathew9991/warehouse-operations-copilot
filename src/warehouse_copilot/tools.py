@@ -47,30 +47,35 @@ def kpis(ctx: AppContext) -> dict:
             "risk_source": ctx.delay_model.source}
 
 
-def at_risk_orders(ctx: AppContext, limit=10, state: str | None = None, not_yet_due_only: bool = False) -> dict:
-    """Late orders first (most overdue first), then orders not yet due (highest risk first).
-    An order past its promised date is late, not "at risk", so it carries no risk score."""
-    limit = _limit(limit)
+def order_queue(ctx: AppContext, state: str | None = None) -> dict[str, list[dict]]:
+    """Every open order in one of three groups: late (most overdue first), risk (not due yet, highest
+    risk first) and stalled. An order past its promised date is late, not "at risk": no risk score."""
     o = ctx.open_orders()
     if state is not None:
         state = str(state).strip().upper()
         if state not in STATES_ORDER:
             raise ToolError("state must be the two-letter code of a Brazilian state")
         o = o[o["customer_state"] == state]
-    stalled = o["days_overdue"] > STALLED_DAYS
-    o = o[~stalled]
-    late = o["days_overdue"] > 0
-    n_late, n_due = int(late.sum()), int((~late).sum())
-    o = o.assign(late=late, key=o["days_overdue"].where(late, o["risk"]).astype(float))
-    if not_yet_due_only:
-        o = o[~o["late"]]
-    o = o.sort_values(["late", "key", "order_id"], ascending=[False, False, True]).head(limit)
-    rows = [{"order_id": r.order_id, "status": r.order_status, "customer_state": r.customer_state,
-             "days_overdue": int(r.days_overdue), "already_late": bool(r.late),
-             "risk": None if r.late else round(float(r.risk), 3)}
-            for r in o.itertuples()]
-    return {"count": len(rows), "state": state, "late_total": n_late, "not_yet_due_total": n_due,
-            "orders": rows, "stalled_not_shown": int(stalled.sum()), "risk_source": ctx.delay_model.source}
+    groups: dict[str, list[dict]] = {"late": [], "risk": [], "stalled": []}
+    for r in o.itertuples():
+        late = r.days_overdue > 0
+        groups["stalled" if r.days_overdue > STALLED_DAYS else "late" if late else "risk"].append(
+            {"order_id": r.order_id, "status": r.order_status, "customer_state": r.customer_state,
+             "days_overdue": int(r.days_overdue), "already_late": bool(late),
+             "risk": None if late else round(float(r.risk), 3)})
+    for name, rows in groups.items():
+        rows.sort(key=lambda r, k="risk" if name == "risk" else "days_overdue": (-r[k], r["order_id"]))
+    return groups
+
+
+def at_risk_orders(ctx: AppContext, limit=10, state: str | None = None, not_yet_due_only: bool = False) -> dict:
+    """Late orders first, then orders not yet due. Stalled orders are counted, not listed."""
+    limit = _limit(limit)
+    q = order_queue(ctx, state)
+    rows = (q["risk"] if not_yet_due_only else q["late"] + q["risk"])[:limit]
+    return {"count": len(rows), "state": state and str(state).strip().upper(), "late_total": len(q["late"]),
+            "not_yet_due_total": len(q["risk"]), "orders": rows, "stalled_not_shown": len(q["stalled"]),
+            "risk_source": ctx.delay_model.source}
 
 
 def explain_order(ctx: AppContext, order_id) -> dict:
@@ -93,7 +98,9 @@ def explain_order(ctx: AppContext, order_id) -> dict:
         reasons.append(f"{int(r['n_items_missing_dims'])} item(s) with missing dimensions: freight cost and carrier choice are guesses")
     if pd.notna(r["promised_days"]) and r["promised_days"] < 10:
         reasons.append(f"tight promise ({int(r['promised_days'])} days)")
-    out = {"order_id": oid, "status": r["order_status"], "seller_state": r["seller_state"],
+    out = {"order_id": oid, "status": r["order_status"], "days_overdue": overdue if pending else None,
+           "purchased_on": f"{r['purchased_at']:%Y-%m-%d}", "promised_on": f"{r['estimated_at']:%Y-%m-%d}",
+           "items": int(r["n_items"]), "seller_state": r["seller_state"],
            "customer_state": r["customer_state"], "promised_days": int(r["promised_days"]) if pd.notna(r["promised_days"]) else None,
            "already_late": late_now, "risk": risk, "risk_source": ctx.delay_model.source, "reasons": reasons}
     if pd.notna(r["delay_days"]):
@@ -116,14 +123,20 @@ def missing_dimensions(ctx: AppContext, limit=10) -> dict:
     return {"missing_products": len(miss), "shown": rows[:limit]}
 
 
-def check_expeditable(ctx: AppContext, order_id) -> str:
-    """Raise unless this order exists, is open and has not been expedited. Returns the clean id."""
+def check_open(ctx: AppContext, order_id) -> str:
+    """Raise unless this order exists and is open. Returns the clean id."""
     oid = _order_id(order_id)
     st = ctx.con.execute("select order_status from mart_orders where order_id = ?", [oid]).fetchone()
     if st is None:
         raise ToolError("no such order")
     if st[0] not in OPEN_STATUSES:
         raise ToolError(f"order is {st[0]}; only open orders can be expedited")
+    return oid
+
+
+def check_expeditable(ctx: AppContext, order_id) -> str:
+    """check_open, and not already expedited in the terminal chat."""
+    oid = check_open(ctx, order_id)
     prev = ctx.con.execute("select approved_by, created_at from actions where order_id = ? and action = 'expedite' "
                            "order by created_at limit 1", [oid]).fetchone()
     if prev:
@@ -143,3 +156,18 @@ def expedite_order(ctx: AppContext, order_id, reason: str, approved_by: str) -> 
 
 READ_TOOLS = {"kpis": kpis, "at_risk_orders": at_risk_orders, "explain_order": explain_order,
               "missing_dimensions": missing_dimensions}
+
+
+def run_read(ctx: AppContext, plan: dict) -> dict:
+    """Run the read tool a plan asks for. Shared by the agent and the web app, so their answers agree."""
+    intent, limit = plan["intent"], plan.get("limit") or 10
+    try:
+        if intent == "kpis":
+            return kpis(ctx)
+        if intent == "at_risk_orders":
+            return at_risk_orders(ctx, limit, plan.get("state"), plan.get("not_yet_due_only", False))
+        if intent == "explain_order":
+            return explain_order(ctx, plan.get("order_id"))
+        return missing_dimensions(ctx, limit)
+    except ToolError as e:
+        return {"error": str(e)}

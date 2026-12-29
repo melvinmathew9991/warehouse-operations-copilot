@@ -16,6 +16,33 @@ from .evaluate import run_eval
 from .fixture import make_fixture
 from .state import AppContext
 
+STORE = "data/warehouse_web.sqlite"
+
+
+def _user(a) -> int:
+    from .web.store import Store, StoreError
+    store = Store(a.store or STORE)
+    if a.action == "list":
+        for r in store.users():
+            print(f"{r['username']:<20} {r['role']:<8} {'disabled' if r['disabled'] else 'active'}")
+        return 0
+    if not a.name:
+        print("a user name is needed", file=sys.stderr)
+        return 1
+    try:
+        if a.action == "disable":
+            store.disable_user(a.name)
+        else:
+            pw = getpass.getpass("Password (12 characters or more): ")
+            if pw != getpass.getpass("Repeat password: "):
+                raise StoreError("the passwords do not match")
+            store.add_user(a.name, pw, a.role) if a.action == "add" else store.set_password(a.name, pw)
+    except StoreError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"done: {a.name}")
+    return 0
+
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser("warehouse-copilot")
@@ -36,7 +63,25 @@ def main(argv=None) -> int:
                                         "(default: warehouse_copilot.duckdb inside the --raw folder; "
                                         "a replay gets its own file)")
             s.add_argument("--user", default=None, help="name recorded as approver (default: your OS account name)")
+    w = sub.add_parser("web", help="run the web app on this computer")
+    w.add_argument("--raw", required=True, help="folder with the Olist CSVs")
+    w.add_argument("--as-of", type=lambda v: date.fromisoformat(v).isoformat(), metavar="YYYY-MM-DD", default="2018-07-01",
+                   help="date to replay (default 2018-07-01, when Olist orders were still in progress)")
+    w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--planner", choices=("rules", "hybrid"), default="hybrid")
+    u = sub.add_parser("user", help="manage web app accounts")
+    u.add_argument("action", choices=("add", "password", "disable", "list"))
+    u.add_argument("name", nargs="?")
+    u.add_argument("--role", choices=("analyst", "lead"), default="analyst")
+    for s in (w, u):
+        s.add_argument("--store", help="SQLite file with accounts, requests and the audit log "
+                                       "(default: warehouse_web.sqlite inside data/)")
     a = p.parse_args(argv)
+    if a.cmd == "user":
+        return _user(a)
+    if a.cmd == "web":
+        from .web.app import serve
+        return serve(a.raw, a.as_of, a.store or STORE, a.port, a.planner)
     if a.cmd == "fixture":
         make_fixture(Path(a.out))
         print(f"fixture written to {a.out}")
@@ -111,7 +156,7 @@ def _chat(ctx: AppContext, planner, db_path: str, user: str) -> int:
     finally:
         if hasattr(saver, "conn"):
             saver.conn.close()
-        ctx.con.close()
+        ctx.close()
     return 0
 
 

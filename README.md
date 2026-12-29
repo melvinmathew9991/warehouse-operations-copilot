@@ -18,7 +18,7 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 
 | Item | Status |
 |---|---|
-| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 100 tests pass, ruff clean.** |
+| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 118 tests pass, ruff clean.** |
 | Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
 | LLM planner (Ollama) | **Run** on three local models, on one laptop (RTX 4060, 8 GB). CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
@@ -62,6 +62,25 @@ Set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatib
 (kept in `<db file>.pending.sqlite`).
 
 Ask for "late orders" to see late ones first, or "orders at risk" for only those not yet due, ranked by risk.
+
+### Web app
+
+```bash
+warehouse-copilot user add ana --role analyst     # asks for a password, 12 characters or more
+warehouse-copilot user add leo --role lead
+warehouse-copilot web --raw data/raw              # then open http://localhost:8000
+```
+Analysts find late orders, ask the assistant and request an expedite with a reason. A shift lead approves or rejects it;
+nobody can decide their own request. It replays 1 July 2018 by default (`--as-of` changes it), because Olist ends in 2018.
+Accounts, requests and the audit log are kept in `data/warehouse_web.sqlite`, separate from the terminal chat's records.
+
+- **Safety in the database, not only the pages:** one active request per order, no self-approval, and an audit log that the
+  app cannot edit. Someone with direct access to the file still could.
+- **Accounts:** Argon2id passwords, 30-minute idle and 12-hour session limits, five failed logins per 15 minutes, form tokens.
+- **Measured on real data, one laptop:** 8 users at once, 240 page loads, no errors or mixed-up orders; 95% of pages within
+  0.22 s. Assistant answers took 0.6-1.1 s, asked one at a time.
+- **Local use only.** It listens on this computer without HTTPS. Hosting comes in sprint 9.
+- `pip install -e ".[browser]"` adds the real-browser tests (`tests/test_browser.py`), which use installed Edge or Chrome.
 
 ### Replay a past date
 
