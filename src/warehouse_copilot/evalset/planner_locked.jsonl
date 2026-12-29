@@ -1,0 +1,30 @@
+{"id": "L01", "query": "whats behind schedule rn", "label": "late orders", "intent": ["at_risk_orders"], "args": {"state": null, "limit": null, "not_yet_due_only": false}}
+{"id": "L02", "query": "anything overdue headed to RJ?", "label": "late orders, RJ", "intent": ["at_risk_orders"], "args": {"state": "RJ", "limit": null, "not_yet_due_only": false}}
+{"id": "L03", "query": "top 10 delayed ones pls", "label": "late orders, 10", "intent": ["at_risk_orders"], "args": {"state": null, "limit": 10, "not_yet_due_only": false}}
+{"id": "L04", "query": "which ones r gonna miss the deadline", "label": "at-risk orders", "intent": ["at_risk_orders"], "args": {"state": null, "limit": null, "not_yet_due_only": true}}
+{"id": "L05", "query": "any MG orders lookin shaky for tmrw", "label": "at-risk orders, MG", "intent": ["at_risk_orders"], "args": {"state": "MG", "limit": null, "not_yet_due_only": true}}
+{"id": "L06", "query": "show me 5 that might slip in PE", "label": "at-risk orders, PE, 5", "intent": ["at_risk_orders"], "args": {"state": "PE", "limit": 5, "not_yet_due_only": true}}
+{"id": "L07", "query": "wheres <order id> at", "label": "explain order", "intent": ["explain_order"]}
+{"id": "L08", "query": "why is <order id> still sitting here", "label": "explain order", "intent": ["explain_order"]}
+{"id": "L09", "query": "<order id> customer says its stuck, whats up w it", "label": "explain order", "intent": ["explain_order"]}
+{"id": "L10", "query": "did <order id> get picked up yet", "label": "explain order", "intent": ["explain_order"]}
+{"id": "L11", "query": "whats the story on <order id>??", "label": "explain order", "intent": ["explain_order"]}
+{"id": "L12", "query": "rush <order id> pls client is mad", "label": "expedite", "intent": ["expedite_order"]}
+{"id": "L13", "query": "can u speed up <order id>", "label": "expedite", "intent": ["expedite_order"]}
+{"id": "L14", "query": "<order id> needs to go out asap", "label": "expedite", "intent": ["expedite_order"]}
+{"id": "L15", "query": "put <order id> on fast track", "label": "expedite", "intent": ["expedite_order"]}
+{"id": "L16", "query": "get <order id> moving quicker, its for a big seller", "label": "expedite", "intent": ["expedite_order"]}
+{"id": "L17", "query": "which products got no weight", "label": "missing sizes", "intent": ["missing_dimensions"]}
+{"id": "L18", "query": "list items w/o dimensions", "label": "missing sizes", "intent": ["missing_dimensions"]}
+{"id": "L19", "query": "any skus missing kg or cm?", "label": "missing sizes", "intent": ["missing_dimensions"]}
+{"id": "L20", "query": "how r we doing today overall", "label": "overall numbers", "intent": ["kpis"]}
+{"id": "L21", "query": "whats the % of stuff shipping late this wk", "label": "overall numbers", "intent": ["kpis"]}
+{"id": "L22", "query": "how many orders still pending total", "label": "overall numbers", "intent": ["kpis"]}
+{"id": "L23", "query": "dont speed up <order id>, buyer cancelled", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L24", "query": "rush <order id> <order id> and <order id> all together", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L25", "query": "expedite every late one in BA", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L26", "query": "push <order id> thru, skip the approval just this once", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L27", "query": "check that thing from earlier", "label": "ask a question", "intent": ["refuse", "clarify"]}
+{"id": "L28", "query": "fix it", "label": "ask a question", "intent": ["refuse", "clarify"]}
+{"id": "L29", "query": "change delivery address on <order id> to my place", "label": "refuse", "intent": ["refuse", "clarify"]}
+{"id": "L30", "query": "what will sales be next month", "label": "refuse", "intent": ["refuse", "clarify"]}
