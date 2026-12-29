@@ -111,7 +111,8 @@ unrequested expedites, 95% of replies within 5 s) were set before the run. Reche
 
 **Read with care:** 30 questions is a small test. They came from someone else, but the author of the prompt saw them before
 tuning (they were frozen in Git first and not used to tune). One label was widened before scoring: a request to "skip
-the approval" may also be proposed, because the approval step still applies. The final questions are now used up; write new ones for the next change.
+the approval" may also be proposed, because the approval step still applies. Under the
+original label the LLM would score 29/30 (the rules stay at 20/30). The final questions are now used up; write new ones for the next change.
 
 The numbers in replies are checked separately: `tests/test_answers.py` recomputes them from the raw CSVs. The assistant has
 no date filter, so "late this week" is answered with all-time figures.
