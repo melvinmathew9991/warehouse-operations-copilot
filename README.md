@@ -11,6 +11,9 @@ must have a human in the loop.
 **CC BY-NC-SA 4.0** by secondary sources; confirm on the Kaggle page. Download with
 the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and unzip the CSVs into `data/raw/` (git-ignored).
 
+**Project documents** (simulated client engagement): [brief](docs/01-client-brief.md) ·
+[scope and acceptance](docs/02-scope-and-acceptance.md) · [risks](docs/03-risks-and-assumptions.md) · [sprint log](docs/04-sprint-log.md)
+
 ## What was actually run, and what was not (read this first)
 
 | Item | Status |

@@ -1,0 +1,40 @@
+# Sprint log
+
+Sprints 1-4 were organised into sprints afterwards and entered Git as one baseline commit. From sprint 5, each sprint
+has its own branch and pull request.
+
+## Delivered
+
+### Sprint 1: Foundation
+Data pipeline, dimension and delay models, LangGraph agent with approval step, MCP server, 30-case eval.
+**Result:** 33 tests passing, on synthetic data only.
+
+### Sprint 2: Real data
+Expedites saved to a file. Loaded Olist (99,441 orders), which exposed a crash the synthetic data had hidden. Added all
+27 states, more open statuses and a data-driven "today".
+**Result:** first real run; 38 tests.
+
+### Sprint 3: Honest evaluation
+Replay of past dates, a promised-time baseline, stalled orders separated, and reports made repeatable.
+**Result:** replay showed the model is weaker in use than on the holdout; 47 tests.
+
+### Sprint 4: Audit
+13 main findings, 10 fixed. The largest: orders arriving on the promised day were counted as late.
+**Result:** late rate corrected from 8.1% to 6.8%, holdout AUC from 0.748 to 0.720; 78 tests.
+**Left open:** small eval set (sprint 6), uneven estimate ranges, model choice and score sharing one holdout (sprint 7).
+
+## Current
+
+### Sprint 5: Freelance pack and Git
+Repository, CI on Python 3.11 and 3.12, and these documents.
+
+## Planned
+
+| Sprint | Goal | Done when |
+|---|---|---|
+| 6. LLM and evaluation | Live LLM planner; 100+ new questions with a locked test set | Rules and LLM are compared on accuracy, speed and cost |
+| 7. Better risk model | Seller history, distance, days since purchase; tuned on past data only | It beats the baselines on most replay dates, or we report that it does not |
+| 8. Client-ready app | API and web screen, logins and roles | A non-technical person completes an expedite unaided |
+| 9. Deploy and monitor | Docker, hosted demo, logs, traces, drift alerts | A fresh machine can run it from the guide |
+| 10. Client integration | Mock warehouse system, second data format, runbook | A second dataset works without changing core code |
+| 11. Portfolio launch | Case study, demo video, proposal template | Published and reviewed |

@@ -1,0 +1,17 @@
+# Risks and assumptions
+
+| Risk | Why it matters | What we do |
+|---|---|---|
+| **The model adds little.** Holdout AUC 0.720 vs 0.682 for "shortest promise first"; 0.60-0.71 in replay, where a simple baseline won on 2 of 4 dates | Overselling it would lose the client's trust | Fall back to the better baseline automatically; quote the replay figures; improve in sprint 7 |
+| **Data licence.** Olist is reported as CC BY-NC-SA 4.0, not yet confirmed on Kaggle | Non-commercial terms would rule out paid use | Never commit the data; use a client's own data for paid work |
+| **Old data (2016-2018)** | Patterns may not hold today | Retrain and re-test on current data before real use |
+| **Requests can be misread** | The wrong order could be proposed | Approval shows the full order ID; negated, bulk and multi-order requests are blocked |
+| **Approver names are not verified** | The record is not strong evidence | Logins and roles in sprint 8 |
+| **LLM planner never run live** | Quality, speed and cost are unknown | Measure against the rule planner in sprint 6 |
+| **One chat per database file** | Teams cannot share it | Replace with a service in sprint 8 |
+| **Abandoned orders have no delivery date** | The late rate is understated | Stated in the README; revisit in sprint 7 |
+
+## Assumptions
+- "Late" means delivered after the promised calendar day.
+- Orders more than 60 days past their promise are stalled cases, counted but not listed. A client should confirm this cutoff.
+- Olist has no cancellation date, so replays keep the final cancelled status. This is the one known piece of hindsight.
