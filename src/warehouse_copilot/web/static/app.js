@@ -8,6 +8,10 @@ for (const b of document.querySelectorAll("[data-copy]")) {
     b.textContent = "Copied";
   });
 }
+// Back can restore the page exactly as it was left, with the button still disabled.
+window.addEventListener("pageshow", () => {
+  for (const b of document.querySelectorAll(".ask button")) { b.disabled = false; b.textContent = "Ask"; }
+});
 for (const f of document.querySelectorAll(".ask")) f.addEventListener("submit", () => {
   const b = f.querySelector("button"); b.disabled = true; b.textContent = "Thinking...";
 });

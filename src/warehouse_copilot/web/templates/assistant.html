@@ -1,21 +1,36 @@
-{% extends "base.html" %}{% from "base.html" import csrf with context %}{% import "_rows.html" as r %}{% block title %}Assistant{% endblock %}
+{% extends "base.html" %}{% from "base.html" import csrf with context %}{% from "base.html" import timing %}{% import "_rows.html" as r %}{% block title %}Assistant{% endblock %}
 {% block main %}
 <h1>Assistant</h1>
 <p class="help">Ask about late or at-risk orders, one order, products with missing sizes, or overall numbers. It cannot filter by date, change orders or contact anyone.</p>
 {% if thanks %}<p class="note good" role="status">Thank you. Your message was saved so the assistant can be improved. Try asking in other words, or use the Orders page.</p>{% endif %}
-<form method="post" action="/assistant" class="ask">{{ csrf() }}
+<form method="get" action="/assistant" class="ask">
   <label for="message">Your question</label>
-  <div><input id="message" name="message" maxlength="500" value="{{ message or '' }}" required autofocus placeholder="e.g. late orders in SP"><button>Ask</button></div>
+  <div><input id="message" name="q" maxlength="500" value="{{ message or '' }}" required autofocus placeholder="e.g. late orders in SP"><button>Ask</button></div>
 </form>
 {% if plan %}
 <section class="card" aria-live="polite">
   <p class="help">I understood: <strong>{{ understood }}</strong></p>
+  {% if dated %}<p class="note warn">I can't filter by date yet, so this covers all dates.</p>{% endif %}
   {% if plan.intent == "at_risk_orders" and res.orders is defined %}{{ r.table(res.orders, active) }}
     <p class="help">Showing {{ res.count }} of {{ res.not_yet_due_total if plan.not_yet_due_only else res.late_total + res.not_yet_due_total }}. <a href="/orders?tab={{ 'risk' if plan.not_yet_due_only else 'late' }}&state={{ plan.state or '' }}">See all in Orders</a></p>
   {% elif plan.intent == "expedite_order" %}
     <p>To ask for order <span class="id">{{ plan.order_id }}</span> to be expedited, give a reason on its page. Nothing has been requested yet.</p>
     <p><a class="button" href="/orders/{{ plan.order_id }}#request">Continue to the request</a></p>
-  {% else %}<p class="answer">{{ text[0]|upper }}{{ text[1:] }}</p>{% if plan.intent == "explain_order" and "error" not in res %}<p><a href="/orders/{{ plan.order_id }}">Open this order</a></p>{% endif %}{% endif %}
+  {% elif text %}<p>{{ text[0]|upper }}{{ text[1:] }}</p>
+  {% elif plan.intent == "kpis" %}
+    <ul><li><strong>{{ "%.1f"|format(res.late_rate * 100) }}%</strong> of {{ "{:,}".format(res.delivered_orders) }} delivered orders arrived late.</li>
+    <li><strong>{{ "{:,}".format(res.open_orders) }}</strong> orders are open. {{ "{:,}".format(res.open_overdue - res.open_stalled) }} are late, and {{ "{:,}".format(res.open_stalled) }} more are stalled (over {{ stalled_days }} days late).</li></ul>
+    <p><a href="/overview">Open the overview</a></p>
+  {% elif plan.intent == "explain_order" %}
+    <p><span class="id">{{ res.order_id }}</span></p>
+    <p>{{ timing(res) }}{% if res.delay_days is defined %}{% if res.delay_days > 0 %}<span class="tag late">Arrived {{ res.delay_days }} days late</span>{% else %}<span class="tag ok">Arrived on time</span>{% endif %}{% endif %} {{ res.status|capitalize }}, promised by {{ res.promised_on }}, going to {{ states.get(res.customer_state, res.customer_state) }}.</p>
+    <p><a class="button" href="/orders/{{ res.order_id }}">Open this order</a></p>
+  {% elif plan.intent == "missing_dimensions" %}
+    <p>{{ res.missing_products }} {{ "product has" if res.missing_products == 1 else "products have" }} no recorded size or weight.</p>
+    {% if res.shown %}<table><thead><tr><th>Product</th><th>Category</th><th>Estimated weight</th><th>What to do</th></tr></thead><tbody>{% for x in res.shown %}<tr>
+    <td data-label="Product"><span class="id">{{ x.product_id }}</span></td><td data-label="Category">{{ x.category|replace("_", " ") if x.category is string else "Not recorded" }}</td>
+    <td data-label="Estimated weight">About {{ "%.1f"|format(x.weight_g_est / 1000) }} kg (likely {{ "%.1f"|format(x.weight_g_range[0] / 1000) }} to {{ "%.1f"|format(x.weight_g_range[1] / 1000) }} kg)</td><td data-label="What to do">{{ x.action|capitalize }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% endif %}
   <form method="post" action="/assistant/feedback">{{ csrf() }}<input type="hidden" name="message" value="{{ message }}"><input type="hidden" name="understood" value="{{ understood }}"><button class="quiet">This isn't what I meant</button></form>
 </section>
 {% endif %}

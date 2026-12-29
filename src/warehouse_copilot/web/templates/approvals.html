@@ -10,7 +10,7 @@
   {% if user.role != "lead" %}<p class="help">Waiting for a shift lead.</p>
   {% elif r.requested_by|lower == user.username|lower %}<p class="help">You made this request, so another shift lead has to decide it.</p>
   {% else %}<form method="post" action="/approvals/{{ r.id }}">{{ csrf() }}
-    <label>Note (needed to reject)<input name="note" maxlength="500"></label>
+    <label>Note (needed to reject)<textarea name="note" rows="2" maxlength="500"></textarea></label>
     <div class="buttons"><button name="decision" value="approve">Approve</button><button name="decision" value="reject" class="danger">Reject</button></div></form>{% endif %}
 </article>
 {% else %}<p class="empty">Nothing is waiting.</p>{% endfor %}

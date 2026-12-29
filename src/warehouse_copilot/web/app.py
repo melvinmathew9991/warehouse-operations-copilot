@@ -1,5 +1,7 @@
 """Server-rendered web app. Pages and the assistant call the same tools, so their answers agree."""
 # no `from __future__ import annotations` here: FastAPI has to read the User/Posted/Lead types defined below
+import re
+import socket
 import sys
 import threading
 from contextlib import asynccontextmanager
@@ -9,6 +11,7 @@ from typing import Annotated
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import Depends, FastAPI, Form, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -16,7 +19,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import tools
-from ..agent import MAX_QUERY_CHARS, format_result
+from ..agent import MAX_QUERY_CHARS
 from ..planner import STATE_NAMES, HybridPlanner, LLMPlanner, Plan, RulePlanner
 from ..state import AppContext
 from .store import LONGEST, REASONS, ROLES, Store, StoreError
@@ -27,6 +30,8 @@ TABS = {"late": "Late", "risk": "Not due yet", "stalled": "Stalled"}
 ACCENTS = {"AP": "Amapá", "CE": "Ceará", "ES": "Espírito Santo", "GO": "Goiás", "MA": "Maranhão", "PA": "Pará",
            "PB": "Paraíba", "PR": "Paraná", "PI": "Piauí", "RO": "Rondônia", "SP": "São Paulo"}
 STATES = {c: ACCENTS.get(c, n.title().replace(" Do ", " do ").replace(" De ", " de ")) for n, c in sorted(STATE_NAMES.items())}
+DATE_WORDS = re.compile(r"\b(today|yesterday|tomorrow|tonight|(this|last|next|past) (week|month|year|quarter|\w+day)|"
+                        r"january|february|march|april|june|july|august|september|october|november|december|20\d\d)\b", re.I)
 HEADERS = {"Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Cache-Control": "no-store"}
 
@@ -106,6 +111,11 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
     def problem(request: Request, exc: HTTPException):
         text = "This page does not exist." if exc.status_code == 404 and exc.detail == "Not Found" else exc.detail
         return page(request, "problem", store.session(request.cookies.get(COOKIE)), exc.status_code, message=text)
+
+    @app.exception_handler(RequestValidationError)
+    def bad_address(request: Request, _exc):
+        return page(request, "problem", store.session(request.cookies.get(COOKIE)), 400,
+                    message="This address is not valid. Check it, or start again from Orders.")
 
     @app.get("/login")
     def login_page(request: Request):
@@ -206,18 +216,15 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
         return page(request, "overview", user, k=tools.kpis(ctx))
 
     @app.get("/assistant")
-    def assistant(request: Request, user: User, thanks: str = ""):
-        return page(request, "assistant", user, thanks=thanks == "1")
-
-    @app.post("/assistant")
-    def answer(request: Request, user: Posted, message: Annotated[str, Form()] = ""):
-        message = message.strip()[:MAX_QUERY_CHARS]
+    def assistant(request: Request, user: User, q: str = "", thanks: str = ""):
+        # a plain GET: asking changes nothing, and Back and Refresh keep working
+        message = q.strip()[:MAX_QUERY_CHARS]
         if not message:
-            return page(request, "assistant", user, error="Type a question first.")
+            return page(request, "assistant", user, thanks=thanks == "1")
         plan, res, text = planner.plan(message), None, ""
         if plan.intent in tools.READ_TOOLS:
             res = tools.run_read(ctx, plan.model_dump())
-            text = format_result(plan.intent, res)
+            text = res.get("error", "")
         elif plan.intent == "expedite_order":
             try:
                 tools.check_open(ctx, plan.order_id)
@@ -226,7 +233,8 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
         else:
             text = plan.note
         return page(request, "assistant", user, message=message, plan=plan, understood=describe(plan), res=res,
-                    text=text, active=store.active_orders())
+                    text=text, dated=bool(DATE_WORDS.search(message)) and res is not None and plan.intent != "explain_order",
+                    active=store.active_orders())
 
     @app.post("/assistant/feedback")
     def feedback(user: Posted, message: Annotated[str, Form()] = "", understood: Annotated[str, Form()] = ""):
@@ -242,6 +250,11 @@ def serve(raw: str, as_of: str | None, store_path: str, port: int, planner: str)
     if not any(not u["disabled"] for u in store.users()):
         print("No accounts yet. Create one first:\n  warehouse-copilot user add <name> --role lead", file=sys.stderr)
         return 1
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            print(f"Port {port} is already in use. The app may already be running at http://localhost:{port}; "
+                  "if not, choose another with --port.", file=sys.stderr)
+            return 1
     try:
         ctx = AppContext.build(Path(raw), as_of=as_of)
     except ValueError as e:

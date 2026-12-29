@@ -74,6 +74,10 @@ def test_find_request_and_approve(browser, site):
     leo = login(browser, site, "leo")
     leo.get_by_role("link", name=re.compile("Approvals")).click()
     assert oid in leo.locator("article").inner_text()
+    leo.get_by_label("Note").fill("ok")
+    leo.get_by_label("Note").press("Enter")                                  # must not count as a decision
+    leo.wait_for_timeout(300)
+    assert leo.get_by_role("button", name="Approve").is_visible()
     leo.get_by_role("button", name="Approve").click()
     leo.get_by_text("Nothing is waiting").wait_for()
     ana.reload()
@@ -88,3 +92,15 @@ def test_phone_width_and_keyboard(browser, site):
     page.keyboard.type("late orders")                                        # the question box has focus
     page.keyboard.press("Enter")
     page.get_by_text("I understood").wait_for()
+
+
+def test_back_works_after_asking(browser, site):
+    page = login(browser, site, "ana")
+    page.goto(site + "/assistant")
+    page.get_by_label("Your question").fill("orders at risk")
+    page.keyboard.press("Enter")
+    page.locator("tbody a.id").first.click()
+    page.locator("#oid").wait_for()
+    page.go_back()
+    page.get_by_text("I understood").wait_for()
+    assert page.get_by_role("button", name="Ask").is_enabled()

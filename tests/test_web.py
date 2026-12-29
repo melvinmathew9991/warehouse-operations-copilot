@@ -157,11 +157,11 @@ def test_logout_ends_the_session_on_the_server(login):
 
 def test_assistant_answers_and_never_writes(login, late, store):
     b = login("ana")
-    r = b.post_form("/assistant", message="top 3 late orders").text
+    r = b.get("/assistant", params={"q": "top 3 late orders"}).text
     assert "I understood" in r and all(x in r for x in late[:3]) and late[3] not in r
-    r = b.post_form("/assistant", message=f"expedite {late[0]}").text
+    r = b.get("/assistant", params={"q": f"expedite {late[0]}"}).text
     assert f"/orders/{late[0]}#request" in r and store.requests() == []
-    assert "&lt;script&gt;" in b.post_form("/assistant", message="<script>alert(1)</script>").text
+    assert "&lt;script&gt;" in b.get("/assistant", params={"q": "<script>alert(1)</script>"}).text
     assert "Thank you" in b.post_form("/assistant/feedback", message="odd", understood="x").text
 
 
@@ -193,3 +193,30 @@ def test_only_one_of_many_simultaneous_requests_wins(store, late):
             return None
     with ThreadPoolExecutor(8) as pool:
         assert sum(x is not None for x in pool.map(ask, ["ana", "leo", "lia"] * 5)) == 1
+
+
+def test_assistant_answers_are_readable(login):
+    b = login("ana")
+
+    def ask(q):
+        return b.get("/assistant", params={"q": q}).text
+    assert "covers all dates" in ask("late orders this week") and "covers all dates" not in ask("late orders")
+    dims = ask("products missing weight")
+    assert " kg)" in dims and "nan" not in dims.lower().split("<main")[1] and "[" not in dims.split("<main")[1]
+    assert "delivered orders arrived late" in ask("overview")
+
+
+def test_bad_addresses_get_a_page_not_raw_json(login):
+    r = login("ana").get("/orders?p=abc")
+    assert r.status_code == 400 and "not valid" in r.text and "text/html" in r.headers["content-type"]
+
+
+def test_starting_twice_explains_itself(raw, store, capsys):
+    import socket
+
+    from warehouse_copilot.web.app import serve
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        assert serve(str(raw), "2018-01-15", str(store.path), s.getsockname()[1], "rules") == 1
+    assert "already in use" in capsys.readouterr().err

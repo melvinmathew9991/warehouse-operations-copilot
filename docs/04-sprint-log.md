@@ -39,6 +39,9 @@ Replies are also checked against the raw data.
 Web app with logins, two roles, order pages, assistant, approvals and an audit log. Moved forward because it fixes the
 one-user limit and unverified approvers.
 **Found on the way:** sharing one database connection made 44 of 120 parallel requests fail. Fixed; now 0 of 240.
+Clicking through it in a real browser then found six faults, all fixed with tests. The worst: pressing Enter in the
+approval note approved the order.
+**Known limit:** the assistant is tested in English only; one Portuguese question was misread.
 **Still to do:** watch one to three people use it without help.
 
 ## Planned
