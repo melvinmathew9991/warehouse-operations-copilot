@@ -151,7 +151,7 @@ Replay check: open orders not yet due on each date, scored with that day's model
 ## Results: monitoring
 
 A model trained to 1 January 2018 was checked every week to August, without retraining. The alert limits and scoring rules were set
-on 2017 and [committed](https://github.com/melvinmathew9991/warehouse-operations-copilot/commit/e99ea3d) before 2018 was looked at.
+on 2017 and [committed](https://github.com/melvinmathew9991/warehouse-operations-copilot/commit/29aa823) before 2018 was looked at.
 A "bad week" is one where at least 23.3% of open orders later missed their promise (twice the 2017 median).
 
 | Signal | Bad weeks caught, of 6 | False alert weeks, of 31 |
