@@ -14,3 +14,23 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t warehouse-copilot .
+      - name: Public demo starts and answers
+        run: |
+          docker run -d --name demo -p 127.0.0.1:8001:8000 warehouse-copilot
+          python3 scripts/smoke.py http://localhost:8001
+      - name: The guide's own-data setup starts, and a new account can log in
+        env:
+          SMOKE_PASSWORD: a long test password
+        run: |
+          mkdir -p data/raw && chmod 777 data/raw
+          docker run --rm -v "$PWD/data/raw:/out" warehouse-copilot fixture /out
+          echo "$SMOKE_PASSWORD" | docker compose run --rm -T app user add ana --role analyst --password-stdin
+          docker compose up -d
+          python3 scripts/smoke.py http://localhost:8000 ana
+      - if: failure()
+        run: docker logs demo; docker compose logs

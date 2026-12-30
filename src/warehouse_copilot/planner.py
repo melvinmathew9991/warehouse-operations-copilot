@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from .delay import STATES_ORDER
 from .tools import MAX_LIMIT
 
+MAX_QUERY_CHARS = 500
 Intent = Literal["kpis", "at_risk_orders", "explain_order", "missing_dimensions",
                  "expedite_order", "clarify", "refuse"]
 HEX = re.compile(r"\b[0-9a-fA-F]{32}\b")

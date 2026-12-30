@@ -71,8 +71,9 @@ def signals(mart: pd.DataFrame, model: DelayModel, trained_on, day) -> dict:
     base = now[now["purchased_at"].between(day - pd.Timedelta(days=70), day - pd.Timedelta(days=14), inclusive="left")]
     if len(base) >= MIN_ORDERS:
         out["order_surge"] = round(float((now["purchased_at"] >= day - pd.Timedelta(days=14)).sum() * 4 / len(base)), 2)
-    if (before := _pace(ref, trained_on, 365)) and (pace := _pace(now, day, 14)):
-        out["slow_deliveries"] = round((1 - pace) / (1 - before), 2)
+    before, pace = _pace(ref, trained_on, 365), _pace(now, day, 14)
+    if before is not None and pace is not None:                # 0.0 is the worst news, not missing news
+        out["slow_deliveries"] = round((1 - pace) / max(1 - before, 0.01), 2)
     promised = now["estimated_at"].dt.normalize()
     last = now[now["due"] & (promised >= day - pd.Timedelta(days=PROMISE_WINDOW))]
     if len(last) >= MIN_ORDERS:
@@ -136,3 +137,20 @@ def score_alerts(rows: list[dict]) -> dict:
         return {"bad_weeks_caught": f"{caught}/{sum(bad)}", "false_alert_weeks": f"{false}/{len(rows)}", "weeks_alerting": sum(fired)}
     return {"any": result([bool(alerts(r)) for r in rows])} | \
            {name: result([name in alerts(r) for r in rows]) for name in LIMITS}
+
+
+def report(rows: list[dict]) -> str:
+    """The latest check in words, with one line per week above it when there are several."""
+    cols = [*LIMITS, "auc"]
+    lines = []
+    if len(rows) > 1:
+        lines.append(f"{'week to':<12}" + "".join(f"{c:>17}" for c in cols) + "  alerts")
+        lines += [f"{r['day']:<12}" + "".join(f"{r.get(c, '-'):>17}" for c in cols) + "  " + (", ".join(alerts(r)) or "-") for r in rows]
+        lines.append("")
+    r = rows[-1]
+    lines.append(f"{r['day']}: {r['recent_orders']} orders in the last {WINDOW} days")
+    lines += [f"  ALERT  {LIMITS[a][1]} ({a} {r[a]}, limit {LIMITS[a][0]})" for a in alerts(r)] or ["  No alerts: orders look like the training data"]
+    if "input_drift" not in r:
+        lines.append("  Too few recent orders to judge drift")
+    lines += [f"  MODEL  {w}" for w in model_warnings(r)]
+    return "\n".join(lines)

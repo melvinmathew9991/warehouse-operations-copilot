@@ -1,0 +1,15 @@
+# The app on your own data, published to this computer only. Accounts and requests stay in the `state` volume.
+# The assistant uses Ollama running on this computer if there is one; otherwise it falls back to keyword rules.
+services:
+  app:
+    build: .
+    command: ["web", "--raw", "/data/raw", "--host", "0.0.0.0", "--log", "-"]
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      WAREHOUSE_LLM_URL: ${WAREHOUSE_LLM_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./data/raw:/data/raw:ro
+      - state:/state
+volumes:
+  state:

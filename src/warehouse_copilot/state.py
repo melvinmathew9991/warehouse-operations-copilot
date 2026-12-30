@@ -1,13 +1,14 @@
 """Shared application context: connection + fitted models, built once per session."""
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
 from . import delay, dims
-from .mart import OPEN_STATUSES, build_mart
+from .mart import FILES, OPEN_STATUSES, build_mart
 
 
 @dataclass
@@ -37,6 +38,16 @@ class AppContext:
                            "order by purchased_at, order_id").df()
         dm, drep = delay.fit_and_evaluate(mart)
         return cls(con, imputer, dm, {"imputation": dims.evaluate(prod), "delay": drep})
+
+    def version(self, raw_dir: Path) -> dict:
+        """What is running, for the log: the same data and date always give the same model."""
+        h = hashlib.sha256()
+        for f in sorted(FILES.values()):
+            h.update((Path(raw_dir) / f).read_bytes())
+        d = self.reports["delay"]
+        return {"data": h.hexdigest()[:12], "as_of": f"{self.con.execute('select as_of from meta').fetchone()[0]:%Y-%m-%d}",
+                "trained_on_orders": d["n_train"] + d["n_holdout"], "risk_source": self.delay_model.source,
+                "holdout_auc": round(d["auc_model"], 3)}
 
     def open_orders(self) -> pd.DataFrame:
         df = self.con.execute(
