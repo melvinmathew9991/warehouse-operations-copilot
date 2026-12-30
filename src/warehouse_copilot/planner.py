@@ -9,9 +9,11 @@ Either way the planner only *proposes*. What may run, and whether a write needs 
 decided by the graph and the tools, not by the planner."""
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
+import threading
 import unicodedata
 from typing import Literal
 
@@ -19,6 +21,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .delay import STATES_ORDER
+from .tools import MAX_LIMIT
 
 Intent = Literal["kpis", "at_risk_orders", "explain_order", "missing_dimensions",
                  "expedite_order", "clarify", "refuse"]
@@ -41,9 +44,10 @@ class Plan(BaseModel):
     intent: Intent
     order_id: str | None = None
     state: str | None = None
-    limit: int | None = Field(default=None, ge=1, le=1000)
+    limit: int | None = Field(default=None, ge=1, le=1_000_000)
     not_yet_due_only: bool = False
     note: str = ""
+    remarks: list[str] = []          # shown with the answer: what was guessed or could not be used
 
 
 def find_state(query: str) -> tuple[str | None, str | None]:
@@ -60,6 +64,115 @@ def find_state(query: str) -> tuple[str | None, str | None]:
     if not q.isupper() and (m := UNKNOWN_PLACE.search(q)):
         return None, m.group(2)
     return None, None
+
+
+DATE_WORDS = re.compile(r"\b(today|yesterday|tomorrow|tonight|(this|last|next|past) (week|month|year|quarter|\w+day)|"
+                        r"january|february|march|april|june|july|august|september|october|november|december|20\d\d)\b", re.I)
+DURATION = re.compile(r"\b\d+\s*\+?\s*(?:days?|weeks?|months?|hours?|hrs?|d)\b", re.I)
+LATE_WORD = r"(?:late|delayed|overdue|behind schedule)\b"
+NOT_LATE = re.compile(r"(?:\b(?:not|never|isnt|arent|wasnt|werent|dont)|n['\u2019]t)\s+(?:(?:yet|currently|already|actually|running|being|been|be|going to be)\s+){0,2}"
+                      + LATE_WORD + r"|\b(?:don['\u2019]?t|do not) (?:show|list|include|give|want)(?: me)?(?: the| any)? " + LATE_WORD
+                      + r"|\bnao\s+(?:estao\s+)?atrasad", re.I)
+LEAVE_OUT = re.compile(r"\b(except|excluding|other than|outside|not (?:in|to|for|from)|but not|apart from)\b", re.I)
+# ordinary words that follow "in", so are not a place someone expected us to know
+NOT_PLACES = set("""advance brazil brasil case danger delay detail details full general need order orders process progress
+    queue risk system table that these this those time total transit trouble warehouse what which your
+    monday tuesday wednesday thursday friday saturday sunday january february march april june july august
+    september october november december""".split())
+LONG_NAMES = [n for n in STATE_NAMES if len(n) >= 6]
+AND_STATE = re.compile(r"\s*(?:,|/|&|\b(?:and|or|e|ou)\b)\s*(?:(?:in|to)\s+)?([A-Za-z]{2})\b")
+
+
+def _plain(text: str) -> str:
+    """Without accents, one character out for each one in."""
+    return "".join(unicodedata.normalize("NFKD", c)[0] for c in unicodedata.normalize("NFC", text))
+
+
+def find_places(query: str) -> tuple[list[str], dict[str, str], str | None]:
+    """(state codes named, in order; misspelt names and the code each was read as; a place we do not know)."""
+    accented = unicodedata.normalize("NFC", HEX.sub(" ", query))
+    q = _plain(accented)
+    found: dict[int, str] = {}
+    rest = list(q)
+
+    def take(start: int, end: int, code: str) -> None:
+        found[start] = code
+        rest[start:end] = "|" * (end - start)
+
+    for m in re.finditer(r"\b(" + "|".join(sorted(STATE_NAMES, key=len, reverse=True)) + r")\b", q, re.I):
+        name = m.group().lower()
+        # "para" is also Portuguese for "to", and "acre" an English word
+        if name in ("para", "acre") and accented[m.start():m.end()].lower() != "par\u00e1" \
+                and not re.search(PLACE + "$", q[:m.start()]):
+            continue
+        take(m.start(), m.end(), STATE_NAMES[name])
+    shouting = q.isupper()
+    codes = [(m.start(2), m.group(2), m.group(1).lower() == "in") for m in STATE_CODE.finditer(q)]
+    codes += [] if shouting else [(m.start(), m.group(), False) for m in re.finditer(r"\b[A-Z]{2}\b", q)
+                                  if not re.search(r"\d\s*$", q[:m.start()])]            # "9 AM"
+    for at, code, after_in in codes:
+        while code.upper() in STATES_ORDER and (after_in or not (code.islower() or shouting) or code.lower() not in ("to", "go", "am")):
+            take(at, at + 2, code.upper())
+            m = AND_STATE.match(q, at + 2)                                                 # "in sp and rj"
+            if not m:
+                break
+            at, code, after_in = m.start(1), m.group(1), False
+
+    guessed: dict[str, str] = {}
+    words = list(re.finditer(r"[A-Za-z]+", "".join(rest)))
+    for n in (4, 3, 2, 1):
+        for i in range(len(words) - n + 1):
+            start, end = words[i].start(), words[i + n - 1].end()
+            text = "".join(rest[start:end])
+            if len(text) < 6 or "|" in text or text.lower() == "amazon":
+                continue
+            if close := difflib.get_close_matches(text.lower(), LONG_NAMES, 1, 0.87):
+                guessed[accented[start:end]] = STATE_NAMES[close[0]]
+                take(start, end, STATE_NAMES[close[0]])
+
+    left = "".join(rest)
+    m = None if shouting else UNKNOWN_PLACE.search(left)
+    if not m or m.group(2).lower() in NOT_PLACES:
+        m = re.search(r"\b(in)\s+(?:the\s+)?(?:state\s+of\s+)?([a-z]{4,})\b", left, re.I)
+    unknown = accented[m.start(2):m.end(2)] if m and m.group(2).lower() not in NOT_PLACES else None
+    return list(dict.fromkeys(found[k] for k in sorted(found))), guessed, unknown
+
+
+def check_understanding(plan: Plan, query: str) -> Plan:
+    """Applied to every planner: use what the message says, and tell the user about any part that was not used."""
+    if plan.intent not in ("kpis", "at_risk_orders", "missing_dimensions"):
+        return plan
+    remarks = []
+    states, guessed, unknown = find_places(query)
+    if plan.intent == "at_risk_orders":
+        if NOT_LATE.search(_plain(query)):
+            plan.not_yet_due_only = True
+        if states and LEAVE_OUT.search(query):
+            plan.state = None
+            remarks.append("I can't leave out a state, so this covers all states.")
+        else:
+            plan.state = plan.state or (states[0] if states else None)
+            if others := [s for s in states if s != plan.state]:
+                remarks.append(f"I can only show one state at a time, so {' and '.join(others)} "
+                               f"{'is' if len(others) == 1 else 'are'} not included.")
+            remarks += [f"I read '{text}' as {code}." for text, code in guessed.items() if code == plan.state]
+        if unknown and not plan.state and not states:
+            if unknown[0].isupper():
+                return Plan(intent="clarify", note=f"I don't recognise '{unknown}' as a Brazilian state, and "
+                                                   "I can only filter by state (for example SP or Sao Paulo)")
+            remarks.append(f"I don't recognise '{unknown}' as a Brazilian state, so this covers all states.")
+        elif unknown:
+            remarks.append(f"I don't recognise '{unknown}' as a Brazilian state, so it was not used.")
+    elif states:
+        remarks.append("I can't filter this by state, so it covers all states.")
+    if DATE_WORDS.search(query):
+        remarks.append("I can't filter by date yet, so this covers all dates.")
+    if DURATION.search(query):
+        remarks.append("I can't filter by a number of days, so that part was not used.")
+    if plan.limit and plan.limit > MAX_LIMIT:
+        remarks.append(f"I can show {MAX_LIMIT} at most.")
+    plan.remarks = remarks
+    return plan
 
 
 ACT = re.compile(r"\b(expedite|rush|fast[- ]?track|escalate|upgrade shipping|speed (?:things )?up)\b", re.I)
@@ -95,6 +208,9 @@ class RulePlanner:
     KPI = re.compile(r"\b(kpi|summary|overview|late rate|how are we doing|how is the business|how\'s the business|overall|performance|health)\b", re.I)
 
     def plan(self, query: str) -> Plan:
+        return check_understanding(self._plan(query), query)
+
+    def _plan(self, query: str) -> Plan:
         q = query.strip()
         ids = order_ids(q)
         top = TOPN.search(q)
@@ -118,11 +234,7 @@ class RulePlanner:
         if self.DIMS.search(q):
             return Plan(intent="missing_dimensions", limit=limit)
         if self.RISK.search(q):
-            state, unknown = find_state(q)
-            if unknown:
-                return Plan(intent="clarify", note=f"I don't recognise '{unknown}' as a Brazilian state, and "
-                                                   "I can only filter by state (for example SP or Sao Paulo)")
-            return Plan(intent="at_risk_orders", state=state, limit=limit,
+            return Plan(intent="at_risk_orders", state=find_state(q)[0], limit=limit,
                         not_yet_due_only=bool(self.NOT_DUE.search(q)))
         return Plan(intent="refuse", note=HELP)
 
@@ -205,13 +317,24 @@ class LLMPlanner:
         except LLM_ERRORS:
             return False
 
+    def keep_loaded(self, stop: threading.Event, every: float = 240) -> None:
+        """Until `stop`, renew Ollama's idle timer, which otherwise unloads the model after 5 minutes. A request
+        without a prompt only loads the model; it generates nothing. Other servers do not know it: give up."""
+        url = self.url.removesuffix("/v1/chat/completions") + "/api/generate"
+        while not stop.wait(every):
+            try:
+                if 400 <= self.client.post(url, json={"model": self.model, "keep_alive": "10m"}, timeout=90).status_code < 500:
+                    return
+            except httpx.HTTPError:
+                pass                        # Ollama may be restarting; try again next time
+
     def try_plan(self, query: str) -> Plan | None:
         """A checked plan, or None if the model gave nothing usable."""
         try:
             plan = Plan.model_validate(json.loads(self.ask(query)))
         except LLM_ERRORS:
             return None
-        return check_llm_plan(plan, query)
+        return check_understanding(check_llm_plan(plan, query), query)
 
     def plan(self, query: str) -> Plan:
         return self.try_plan(query) or Plan(intent="refuse", note="planner output was unusable; nothing was run")
@@ -253,7 +376,10 @@ def _said_state(state: str | None, query: str) -> str | None:
 
 
 def _said_limit(limit: int | None, query: str) -> int | None:
-    return limit if limit and re.search(rf"\b{limit}\b", HEX.sub("", query)) else None
+    return limit if limit and re.search(rf"\b{limit}\b", DURATION.sub("", HEX.sub("", query))) else None
+
+
+BACKUP = "The language model gave no usable answer, so simple keyword rules read this. If it looks wrong, ask again in a moment."
 
 
 class HybridPlanner:
@@ -264,4 +390,8 @@ class HybridPlanner:
         self.llm, self.rules = llm, rules or RulePlanner()
 
     def plan(self, query: str) -> Plan:
-        return self.llm.try_plan(query) or self.rules.plan(query)
+        if plan := self.llm.try_plan(query):
+            return plan
+        plan = self.rules.plan(query)
+        plan.remarks.append(BACKUP)
+        return plan

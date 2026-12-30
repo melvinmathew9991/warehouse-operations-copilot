@@ -1,6 +1,5 @@
 """Server-rendered web app. Pages and the assistant call the same tools, so their answers agree."""
 # no `from __future__ import annotations` here: FastAPI has to read the User/Posted/Lead types defined below
-import re
 import socket
 import sys
 import threading
@@ -30,8 +29,6 @@ TABS = {"late": "Late", "risk": "Not due yet", "stalled": "Stalled"}
 ACCENTS = {"AP": "Amapá", "CE": "Ceará", "ES": "Espírito Santo", "GO": "Goiás", "MA": "Maranhão", "PA": "Pará",
            "PB": "Paraíba", "PR": "Paraná", "PI": "Piauí", "RO": "Rondônia", "SP": "São Paulo"}
 STATES = {c: ACCENTS.get(c, n.title().replace(" Do ", " do ").replace(" De ", " de ")) for n, c in sorted(STATE_NAMES.items())}
-DATE_WORDS = re.compile(r"\b(today|yesterday|tomorrow|tonight|(this|last|next|past) (week|month|year|quarter|\w+day)|"
-                        r"january|february|march|april|june|july|august|september|october|november|december|20\d\d)\b", re.I)
 HEADERS = {"Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Cache-Control": "no-store"}
 
@@ -43,9 +40,10 @@ class NotLoggedIn(Exception):
 def describe(plan: Plan) -> str:
     """The plan in plain words, shown with every answer so a misunderstanding is visible."""
     place = f" in {STATES.get(plan.state, plan.state)}" if plan.state else ""
-    many = f"up to {plan.limit or 10} "
+    many = f"up to {min(plan.limit or 10, tools.MAX_LIMIT)} "
     return {"kpis": "Overall numbers, all time",
-            "at_risk_orders": f"List {many}orders {'that may become late' if plan.not_yet_due_only else 'that are late'}{place}",
+            "at_risk_orders": f"List {many}orders {'that are not due yet' if plan.not_yet_due_only else 'that are late'}{place}"
+                              f"{', highest risk first' if plan.not_yet_due_only else ''}",
             "explain_order": "Explain one order", "missing_dimensions": f"List {many}products with missing size or weight",
             "expedite_order": "Request that one order is expedited",
             "clarify": "Not clear enough to act on", "refuse": "Not something I can do"}[plan.intent]
@@ -57,9 +55,11 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
 
     @asynccontextmanager
     async def lifespan(_app):
+        stop = threading.Event()
         if isinstance(planner, HybridPlanner):       # load the model without delaying the pages
-            threading.Thread(target=planner.llm.warm_up, daemon=True).start()
+            threading.Thread(target=lambda: (planner.llm.warm_up(), planner.llm.keep_loaded(stop)), daemon=True).start()
         yield
+        stop.set()
 
     app = FastAPI(title="Warehouse Copilot", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts))
@@ -222,6 +222,7 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
         if not message:
             return page(request, "assistant", user, thanks=thanks == "1")
         plan, res, text = planner.plan(message), None, ""
+        remarks = plan.remarks
         if plan.intent in tools.READ_TOOLS:
             res = tools.run_read(ctx, plan.model_dump())
             text = res.get("error", "")
@@ -233,7 +234,7 @@ def create_app(ctx: AppContext, store: Store, planner=None, https: bool = False,
         else:
             text = plan.note
         return page(request, "assistant", user, message=message, plan=plan, understood=describe(plan), res=res,
-                    text=text, dated=bool(DATE_WORDS.search(message)) and res is not None and plan.intent != "explain_order",
+                    text=text, remarks=remarks,
                     active=store.active_orders())
 
     @app.post("/assistant/feedback")

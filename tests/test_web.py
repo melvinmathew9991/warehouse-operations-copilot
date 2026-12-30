@@ -201,6 +201,9 @@ def test_assistant_answers_are_readable(login):
     def ask(q):
         return b.get("/assistant", params={"q": q}).text
     assert "covers all dates" in ask("late orders this week") and "covers all dates" not in ask("late orders")
+    many = ask("top 500 late orders")
+    assert "up to 25 orders" in many and "25 at most" in many
+    assert "RJ is not included" in ask("late orders in SP and RJ") and "not due yet" in ask("orders not late")
     dims = ask("products missing weight")
     assert " kg)" in dims and "nan" not in dims.lower().split("<main")[1] and "[" not in dims.split("<main")[1]
     assert "delivered orders arrived late" in ask("overview")
@@ -220,3 +223,16 @@ def test_starting_twice_explains_itself(raw, store, capsys):
         s.listen()
         assert serve(str(raw), "2018-01-15", str(store.path), s.getsockname()[1], "rules") == 1
     assert "already in use" in capsys.readouterr().err
+
+
+def test_late_orders_are_only_late_orders(login, world):
+    b, queues = login("ana"), {s: tools.order_queue(world, s) for s in tools.STATES_ORDER}
+    for s, q in queues.items():
+        r = tools.at_risk_orders(world, 25, s)
+        assert [o["order_id"] for o in r["orders"]] == [o["order_id"] for o in q["late"]][:25]
+    some = next(s for s, q in queues.items() if q["late"] and q["risk"])
+    n = len(queues[some]["late"])
+    assert f"Showing {min(n, 10)} of {n}." in b.get("/assistant", params={"q": f"late orders in {some}"}).text
+    none = next(s for s, q in queues.items() if not q["late"] and q["risk"])
+    text = b.get("/assistant", params={"q": f"late orders in {none}"}).text
+    assert "No orders are late in" in text and f"See the {len(queues[none]['risk'])} not due yet" in text

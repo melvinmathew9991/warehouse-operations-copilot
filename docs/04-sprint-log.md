@@ -41,6 +41,11 @@ one-user limit and unverified approvers.
 **Found on the way:** sharing one database connection made 44 of 120 parallel requests fail. Fixed; now 0 of 240.
 Clicking through it in a real browser then found six faults, all fixed with tests. The worst: pressing Enter in the
 approval note approved the order.
+Rare questions then found confident wrong lists: "NOT late" listed late orders, and "SP and RJ" silently dropped RJ. The model
+also unloaded after 5 idle minutes, so the next question fell back to the rules unannounced. All fixed with tests.
+Checking the answers by hand found one more: "late orders" counted, and in 24 of 27 states listed, orders that were not late.
+It now lists only late ones; 144 tests.
+The benchmark is unchanged (76/80 and 30/30, from saved replies), so it does not measure these cases.
 **Known limit:** the assistant is tested in English only; one Portuguese question was misread.
 **Still to do:** watch one to three people use it without help.
 

@@ -69,10 +69,11 @@ def order_queue(ctx: AppContext, state: str | None = None) -> dict[str, list[dic
 
 
 def at_risk_orders(ctx: AppContext, limit=10, state: str | None = None, not_yet_due_only: bool = False) -> dict:
-    """Late orders first, then orders not yet due. Stalled orders are counted, not listed."""
+    """Late orders, most overdue first; or only those not yet due, highest risk first. Never a mix: a list of
+    late orders must hold only late orders. The other group and stalled orders are counted, not listed."""
     limit = _limit(limit)
     q = order_queue(ctx, state)
-    rows = (q["risk"] if not_yet_due_only else q["late"] + q["risk"])[:limit]
+    rows = q["risk" if not_yet_due_only else "late"][:limit]
     return {"count": len(rows), "state": state and str(state).strip().upper(), "late_total": len(q["late"]),
             "not_yet_due_total": len(q["risk"]), "orders": rows, "stalled_not_shown": len(q["stalled"]),
             "risk_source": ctx.delay_model.source}

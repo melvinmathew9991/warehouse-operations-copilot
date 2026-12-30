@@ -96,6 +96,8 @@ def build_agent(ctx: AppContext, planner=None, checkpoint_path: str | None = Non
             text = (res or {}).get("error") or "Expedite not approved; nothing was changed."
         else:
             text = format_result(p["intent"], res)
+        if p.get("remarks"):
+            text = "\n".join([*(f"Note: {r}" for r in p["remarks"]), text])
         return {"response": text, "trace": _t(state, "respond", time.perf_counter())}
 
     g = StateGraph(S)

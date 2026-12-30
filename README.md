@@ -18,7 +18,7 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 
 | Item | Status |
 |---|---|
-| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 122 tests pass, ruff clean.** |
+| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 144 tests pass, ruff clean.** |
 | Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
 | LLM planner (Ollama) | **Run** on three local models, on one laptop (RTX 4060, 8 GB). CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
@@ -53,7 +53,7 @@ pytest
 ```
 Real data: same commands with `--raw data/raw`. 
 **Local LLM.** `chat` uses `qwen2.5:7b-instruct` through [Ollama](https://ollama.com) to understand messages
-(`ollama pull qwen2.5:7b-instruct`). Without it, chat falls back to keyword rules; `--planner rules` skips the LLM.
+(`ollama pull qwen2.5:7b-instruct`). Without it, chat falls back to keyword rules and says so; `--planner rules` skips the LLM.
 Set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatible server or model.
 
 `chat` saves approved expedites in the `actions` table of `warehouse_copilot.duckdb`, inside the `--raw` folder
@@ -61,7 +61,7 @@ Set `WAREHOUSE_LLM_URL` and `WAREHOUSE_LLM_MODEL` to use another OpenAI-compatib
 (a label, not a login). An order can be expedited once. If you close the chat at an approval prompt, it asks again next time
 (kept in `<db file>.pending.sqlite`).
 
-Ask for "late orders" to see late ones first, or "orders at risk" for only those not yet due, ranked by risk.
+Ask for "late orders" to see only late ones, most overdue first, or "orders at risk" for only those not yet due, ranked by risk.
 
 ### Web app
 
@@ -80,6 +80,8 @@ Accounts, requests and the audit log are kept in `data/warehouse_web.sqlite`, se
 - **Measured on real data, one laptop:** 8 users at once, 240 page loads, no errors or mixed-up orders; 95% of pages within
   0.22 s. Assistant answers took 0.6-1.1 s, asked one at a time.
 - **Local use only.** It listens on this computer without HTTPS. Hosting comes in sprint 9.
+- **Says what it could not use:** a second state, an unknown place, a date, a number of days or more than 25 results is named
+  above the answer. While the web app runs it keeps the model in GPU memory; Ollama frees it within 10 minutes of stopping.
 - `pip install -e ".[browser]"` adds the real-browser tests (`tests/test_browser.py`), which use installed Edge or Chrome.
 
 ### Replay a past date
@@ -134,7 +136,7 @@ the approval" may also be proposed, because the approval step still applies. Und
 original label the LLM would score 29/30 (the rules stay at 20/30). The final questions are now used up; write new ones for the next change.
 
 The numbers in replies are checked separately: `tests/test_answers.py` recomputes them from the raw CSVs. The assistant has
-no date filter, so "late this week" is answered with all-time figures.
+no date filter, so "late this week" is answered with all-time figures, and the answer says so.
 
 ## Results on the synthetic fixture
 

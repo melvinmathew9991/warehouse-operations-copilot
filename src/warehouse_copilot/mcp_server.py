@@ -20,7 +20,7 @@ def create_server(ctx: AppContext) -> MCPServer:
 
     @srv.tool()
     def at_risk_orders(limit: int = 10, state: str | None = None, not_yet_due_only: bool = False) -> dict:
-        """Open orders: late ones by days overdue, then not-yet-due ones by risk of becoming late.
+        """Late open orders, most overdue first. With not_yet_due_only, open orders not due yet, highest risk first.
         state is a 2-letter Brazilian state code."""
         return tools.at_risk_orders(ctx, limit, state, not_yet_due_only)
 
