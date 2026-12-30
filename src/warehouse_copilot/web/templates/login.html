@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Log in{% endblock %}
+{% block main %}
+<form method="post" class="card login">
+  <h1>Warehouse Copilot</h1>
+  <label>User name<input name="username" value="{{ username or '' }}" autocomplete="username" required autofocus></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button>Log in</button>
+</form>
+{% endblock %}

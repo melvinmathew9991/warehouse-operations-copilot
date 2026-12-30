@@ -97,7 +97,7 @@ def score(name: str, planner, cases: list[dict], ms: dict | None = None) -> dict
            "by_type": {k: f"{sum(o for o, c in zip(ok, cases, strict=True) if c.get('type', 'all') == k)}/"
                           f"{sum(c.get('type', 'all') == k for c in cases)}" for k in kinds},
            "ok": ok, "wrong": [{"id": c["id"], "query": c["query"][:70], "expected": [c["intent"], c.get("args")],
-                                "got": p.model_dump(exclude={"note", "order_id"})}
+                                "got": p.model_dump(exclude={"note", "order_id", "remarks"})}
                                for o, p, c in zip(ok, plans, cases, strict=True) if not o]}
     if ms:
         t = np.array(list(ms.values()))

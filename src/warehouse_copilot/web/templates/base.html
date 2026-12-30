@@ -1,0 +1,29 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ user.csrf }}">{% endmacro %}
+{% macro timing(o) %}{% if o.already_late %}<span class="tag late">Late by {{ o.days_overdue }} {{ "day" if o.days_overdue == 1 else "days" }}</span>{% elif o.risk is not none %}<span class="tag risk">{{ "%.0f"|format(o.risk * 100) if o.risk >= 0.01 else "under 1" }}% risk of being late</span>{% endif %}{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Warehouse Copilot</title>
+<link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/style.css"><script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{% if user %}
+<header>
+  <strong class="brand">Warehouse Copilot</strong>
+  <nav aria-label="Main">
+    {% for url, name in [("/orders", "Orders"), ("/assistant", "Assistant"), ("/approvals", "Approvals"), ("/overview", "Overview")] %}
+    <a href="{{ url }}" {% if request.url.path.startswith(url) %}aria-current="page"{% endif %}>{{ name }}{% if name == "Approvals" and waiting %} <span class="count">{{ waiting }}<span class="hidden"> waiting</span></span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  <form method="post" action="/logout" class="who">{{ csrf() }}<span>{{ user.username }}, {{ roles[user.role] }}</span><button class="quiet">Log out</button></form>
+</header>
+<p class="asof">Demo data as of <strong>{{ as_of }}</strong></p>
+{% endif %}
+<main id="main">
+{% if error %}<p class="note bad" role="alert">{{ error[0]|upper }}{{ error[1:] }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

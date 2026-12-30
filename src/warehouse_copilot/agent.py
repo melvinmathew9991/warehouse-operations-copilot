@@ -56,18 +56,7 @@ def build_agent(ctx: AppContext, planner=None, checkpoint_path: str | None = Non
     def run_read(state: S) -> S:
         t0 = time.perf_counter()
         p = state["plan"]
-        try:
-            if p["intent"] == "kpis":
-                res = tools.kpis(ctx)
-            elif p["intent"] == "at_risk_orders":
-                res = tools.at_risk_orders(ctx, p.get("limit") or 10, p.get("state"),
-                                           p.get("not_yet_due_only", False))
-            elif p["intent"] == "explain_order":
-                res = tools.explain_order(ctx, p.get("order_id"))
-            else:
-                res = tools.missing_dimensions(ctx, p.get("limit") or 10)
-        except tools.ToolError as e:
-            res = {"error": str(e)}
+        res = tools.run_read(ctx, p)
         return {"result": res, "trace": _t(state, "run_read", t0, tool=p["intent"])}
 
     def approval(state: S) -> S:
@@ -106,7 +95,9 @@ def build_agent(ctx: AppContext, planner=None, checkpoint_path: str | None = Non
         elif p["intent"] == "expedite_order" and not state.get("approved") and not (res and "recorded" in res):
             text = (res or {}).get("error") or "Expedite not approved; nothing was changed."
         else:
-            text = _format(p["intent"], res)
+            text = format_result(p["intent"], res)
+        if p.get("remarks"):
+            text = "\n".join([*(f"Note: {r}" for r in p["remarks"]), text])
         return {"response": text, "trace": _t(state, "respond", time.perf_counter())}
 
     g = StateGraph(S)
@@ -128,7 +119,7 @@ def build_agent(ctx: AppContext, planner=None, checkpoint_path: str | None = Non
     return g.compile(checkpointer=saver)
 
 
-def _format(intent: str, res: Any) -> str:
+def format_result(intent: str, res: Any) -> str:
     if isinstance(res, dict) and "error" in res:
         return f"Error: {res['error']}"
     if intent == "kpis":

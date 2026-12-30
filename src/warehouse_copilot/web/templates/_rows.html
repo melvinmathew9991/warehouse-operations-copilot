@@ -1,0 +1,12 @@
+{% macro table(rows, active) %}
+{% if rows %}
+<table><thead><tr><th>Order</th><th>Going to</th><th>Status</th><th>Timing</th><th>Expedite</th></tr></thead><tbody>
+{% for o in rows %}<tr>
+  <td data-label="Order"><a class="id" href="/orders/{{ o.order_id }}">{{ o.order_id }}</a></td>
+  <td data-label="Going to">{{ states[o.customer_state] }}</td>
+  <td data-label="Status">{{ o.status|capitalize }}</td>
+  <td data-label="Timing">{% if o.already_late %}<span class="tag late">Late by {{ o.days_overdue }} {{ "day" if o.days_overdue == 1 else "days" }}</span>{% else %}{{ "Due today" if o.days_overdue == 0 else "Due in %d %s"|format(-o.days_overdue, "day" if o.days_overdue == -1 else "days") }}, <span class="tag risk">{{ "%.0f"|format(o.risk * 100) if o.risk >= 0.01 else "under 1" }}% risk</span>{% endif %}</td>
+  <td data-label="Expedite">{{ {"pending": "Waiting for approval", "approved": "Approved"}.get(active.get(o.order_id), "–") }}</td>
+</tr>{% endfor %}</tbody></table>
+{% else %}<p class="empty">No orders in this group.</p>{% endif %}
+{% endmacro %}

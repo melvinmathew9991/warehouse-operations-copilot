@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "base.html" import csrf with context %}{% from "base.html" import timing %}{% block title %}Approvals{% endblock %}
+{% block main %}
+<h1>Approvals</h1>
+<h2>Waiting ({{ rows|length }})</h2>
+{% for r in rows %}
+<article class="card">
+  <p><a class="id" href="/orders/{{ r.order_id }}">{{ r.order_id }}</a></p>
+  <p>{{ timing(r.o) }} Going to {{ states.get(r.o.customer_state, r.o.customer_state) }}, promised by {{ r.o.promised_on }}</p>
+  <p><strong>{{ reasons[r.reason] }}</strong>{% if r.note %}: "{{ r.note }}"{% endif %}<br><span class="help">Requested by {{ r.requested_by }}, {{ r.requested_at|when }}</span></p>
+  {% if user.role != "lead" %}<p class="help">Waiting for a shift lead.</p>
+  {% elif r.requested_by|lower == user.username|lower %}<p class="help">You made this request, so another shift lead has to decide it.</p>
+  {% else %}<form method="post" action="/approvals/{{ r.id }}">{{ csrf() }}
+    <label>Note (needed to reject)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+    <div class="buttons"><button name="decision" value="approve">Approve</button><button name="decision" value="reject" class="danger">Reject</button></div></form>{% endif %}
+</article>
+{% else %}<p class="empty">Nothing is waiting.</p>{% endfor %}
+<h2>Decided</h2>
+{% if history %}<table><thead><tr><th>Order</th><th>Decision</th><th>Reason</th><th>Requested by</th><th>Decided by</th></tr></thead><tbody>
+{% for h in history %}<tr><td data-label="Order"><a class="id" href="/orders/{{ h.order_id }}">{{ h.order_id }}</a></td>
+<td data-label="Decision"><span class="tag {{ 'ok' if h.status == 'approved' else 'late' }}">{{ h.status|capitalize }}</span>{% if h.decision_note %}<br>{{ h.decision_note }}{% endif %}</td>
+<td data-label="Reason">{{ reasons[h.reason] }}</td><td data-label="Requested by">{{ h.requested_by }}<br><span class="help">{{ h.requested_at|when }}</span></td>
+<td data-label="Decided by">{{ h.decided_by }}<br><span class="help">{{ h.decided_at|when }}</span></td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="empty">No decisions yet.</p>{% endif %}
+{% endblock %}

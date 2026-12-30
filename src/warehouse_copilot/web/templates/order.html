@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "base.html" import csrf with context %}{% from "base.html" import timing %}{% block title %}Order{% endblock %}
+{% block main %}
+<h1>Order</h1>
+<p><span class="id" id="oid">{{ o.order_id }}</span> <button class="quiet" type="button" data-copy="oid" hidden>Copy ID</button></p>
+{% if sent %}<p class="note good" role="status">Request sent. A shift lead now needs to approve it.</p>{% endif %}
+<div class="two">
+<section class="card">
+  <h2>Facts</h2>
+  <p>{{ timing(o) }}{% if o.delay_days is defined %}{% if o.delay_days > 0 %}<span class="tag late">Arrived {{ o.delay_days }} days late</span>{% else %}<span class="tag ok">Arrived on time</span>{% endif %}{% endif %}</p>
+  <dl>
+    <dt>Status</dt><dd>{{ o.status|capitalize }}</dd>
+    <dt>Route</dt><dd>{{ states.get(o.seller_state, o.seller_state) }} to {{ states.get(o.customer_state, o.customer_state) }}</dd>
+    <dt>Bought</dt><dd>{{ o.purchased_on }}</dd><dt>Promised by</dt><dd>{{ o.promised_on }}</dd><dt>Items</dt><dd>{{ o["items"] }}</dd>
+  </dl>
+  {% set notes = o.reasons[1:] if o.already_late else o.reasons %}{% if notes %}<h3>What stands out</h3><ul>{% for x in notes %}<li>{{ x[0]|upper }}{{ x[1:] }}</li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="card" id="request">
+  <h2>Expedite</h2>
+  {% if can_request %}
+  <form method="post" action="/orders/{{ o.order_id }}/request">{{ csrf() }}
+    <label>Reason<select name="reason" required><option value="">Choose a reason</option>{% for k, n in reasons.items() %}<option value="{{ k }}" {% if k == reason %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Note (needed for "Other")<textarea name="note" rows="3" maxlength="500">{{ note or "" }}</textarea></label>
+    <button>Request expedite</button>
+    <p class="help">A different person, a shift lead, has to approve this. The app records the decision; it does not contact the carrier.</p>
+  </form>
+  {% elif history and history|selectattr("status", "ne", "rejected")|list %}<p>This order already has a request. See its history below.</p>
+  {% else %}<p>Only open orders can be expedited. This one is {{ o.status }}.</p>{% endif %}
+</section>
+</div>
+{% if history %}<h2>Request history</h2>
+<ul class="history">{% for h in history %}<li><strong>{{ h.status|capitalize }}</strong>: {{ reasons[h.reason] }}{% if h.note %}, "{{ h.note }}"{% endif %}. Requested by {{ h.requested_by }}, {{ h.requested_at|when }}.{% if h.decided_by %} {{ h.status|capitalize }} by {{ h.decided_by }}, {{ h.decided_at|when }}{% if h.decision_note %}: "{{ h.decision_note }}"{% endif %}.{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

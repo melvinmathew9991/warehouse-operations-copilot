@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}Overview{% endblock %}
+{% block main %}
+<h1>Overview</h1>
+<h2>Open orders</h2>
+<dl class="tiles">
+  <div><dt>Open</dt><dd>{{ "{:,}".format(k.open_orders) }}</dd></div>
+  <div><dt>Late, up to {{ stalled_days }} days</dt><dd><a href="/orders?tab=late">{{ "{:,}".format(k.open_overdue - k.open_stalled) }}</a></dd></div>
+  <div><dt>Stalled, over {{ stalled_days }} days late</dt><dd><a href="/orders?tab=stalled">{{ "{:,}".format(k.open_stalled) }}</a></dd></div>
+  <div><dt>Expedites waiting</dt><dd><a href="/approvals">{{ waiting }}</a></dd></div>
+</dl>
+<h2>Delivered orders, all time</h2>
+<dl class="tiles">
+  <div><dt>Delivered</dt><dd>{{ "{:,}".format(k.delivered_orders) }}</dd></div>
+  <div><dt>Arrived late</dt><dd>{{ "%.1f"|format(k.late_rate * 100) }}%</dd></div>
+  <div><dt>Average arrival</dt><dd>{{ "%.0f"|format(k.avg_delay_days|abs) }} days {{ "before" if k.avg_delay_days < 0 else "after" }} the promised date</dd></div>
+</dl>
+{% endblock %}

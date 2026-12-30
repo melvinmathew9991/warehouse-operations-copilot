@@ -1,11 +1,12 @@
 """The LLM classifies; everything factual must come from the user's own message. No live model needed."""
 import json
+import threading
 
 import httpx
 import pytest
 
 from warehouse_copilot import benchmark
-from warehouse_copilot.planner import EXAMPLES, HybridPlanner, LLMPlanner, RulePlanner
+from warehouse_copilot.planner import BACKUP, EXAMPLES, HybridPlanner, LLMPlanner, RulePlanner
 
 A, B = "a1" * 16, "b2" * 16
 
@@ -47,7 +48,8 @@ def test_hybrid_prefers_the_model():
 
 def test_hybrid_works_without_a_server():
     h = HybridPlanner(fake({}, status=503))
-    assert h.plan(f"put {A} in front") == RulePlanner().plan(f"put {A} in front")
+    p, rules = h.plan(f"put {A} in front"), RulePlanner().plan(f"put {A} in front")
+    assert p.remarks == [BACKUP] and p.model_copy(update={"remarks": []}) == rules        # and it says so
     assert not h.llm.warm_up()
 
 
@@ -77,3 +79,59 @@ def test_score_flags_unrequested_expedites():
             return fake(route("expedite_order")).plan(f"push {A}")
     r = benchmark.score("x", Eager(), [{"id": "1", "query": "q", "intent": ["refuse"]}])
     assert r["unrequested_expedites"] == ["1"] and r["accuracy"] == 0
+
+
+LATE, RISK = route("at_risk_orders"), route("at_risk_orders", risk=True)
+
+
+@pytest.mark.parametrize("q,reply,state,not_due,remark", [
+    # what the model really answered, or could, for questions that once got a confident wrong list
+    ("orders that are NOT late in SP", route("at_risk_orders", "SP"), "SP", True, None),
+    ("orders that aren't delayed", LATE, None, True, None),
+    ("pedidos n\u00e3o atrasados", LATE, None, True, None),
+    ("orders that did not arrive on time", LATE, None, False, None),
+    ("show late orders in SP and RJ", route("at_risk_orders", "SP"), "SP", False, "RJ is not included"),
+    ("late orders in sp, rj or mg", route("at_risk_orders", "SP"), "SP", False, "RJ and MG are not included"),
+    ("late orders to Mato Grosso do Sul", LATE, "MS", False, None),
+    ("late orders except SP", route("at_risk_orders", "SP"), None, False, "can't leave out a state"),
+    ("lat ordrs in sao paolo", LATE, "SP", False, "I read 'sao paolo' as SP"),
+    ("late orders in texas", LATE, None, False, "don't recognise 'texas'"),
+    ("late orders in SP and in Texas", route("at_risk_orders", "SP"), "SP", False, "don't recognise 'Texas'"),
+    ("orders more than 30 days late", route("at_risk_orders", None, 30), None, False, "number of days"),
+    ("late orders last week", LATE, None, False, "filter by date"),
+    # ordinary sentences must not be mistaken for places or limits
+    ("give me the current late orders", LATE, None, False, None),
+    ("late amazon orders", LATE, None, False, None),
+    ("orders in danger of being late", RISK, None, True, None),
+    ("late orders I have to go through by 9 AM", LATE, None, False, None),
+    ("SHOW ME LATE ORDERS TO GO THROUGH", LATE, None, False, None),
+    ("pedidos atrasados para SP", LATE, "SP", False, None),
+])
+def test_unused_parts_of_a_question_are_said(q, reply, state, not_due, remark):
+    p = fake(reply).plan(q)
+    assert (p.intent, p.state, p.limit, p.not_yet_due_only) == ("at_risk_orders", state, None, not_due)
+    assert remark in " ".join(p.remarks) if remark else p.remarks == []
+
+
+def test_unknown_place_is_asked_about_and_limits_are_honest():
+    for planner in (fake(LATE), RulePlanner()):
+        p = planner.plan("late orders in Texas")
+        assert p.intent == "clarify" and "Texas" in p.note
+    assert "25 at most" in fake(route("at_risk_orders", None, 5000)).plan("show me 5000 late orders").remarks[0]
+    assert "all states" in fake(route("kpis")).plan("late rate in SP").remarks[0]
+
+
+def test_model_is_kept_loaded_until_stopped_or_unsupported():
+    stop, seen = threading.Event(), []
+
+    def handler(req):
+        seen.append((req.url.path, json.loads(req.content)))
+        if len(seen) == 3:
+            stop.set()
+        return httpx.Response(500 if len(seen) == 1 else 200)                # one failure does not end it
+    LLMPlanner(client=httpx.Client(transport=httpx.MockTransport(handler))).keep_loaded(stop, 0.001)
+    assert len(seen) == 3 and seen[0][0] == "/api/generate" and "prompt" not in seen[0][1]
+    calls = []
+    LLMPlanner(client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: calls.append(1) or httpx.Response(404)))).keep_loaded(threading.Event(), 0.001)
+    assert len(calls) == 1
