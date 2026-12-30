@@ -49,11 +49,18 @@ The benchmark is unchanged (76/80 and 30/30, from saved replies), so it does not
 **Known limit:** the assistant is tested in English only; one Portuguese question was misread.
 **Still to do:** watch one to three people use it without help.
 
+### Sprint 9: Deploy and monitor (started before sprint 8's user test, on a branch on top of it)
+Docker image and compose file checked in CI, public demo mode, JSON logs with trace IDs, a `monitor` command and a load test.
+**Result:** alerts caught all 6 bad weeks of 2018 but 14 of 31 weeks were false alerts; standard drift checks caught none.
+Four people can ask the assistant at once; with 8, half the answers fall back to the rules. 155 tests.
+**Found on the way:** if no orders at all arrived in time, the first version of the monitor raised no alert. Fixed.
+The risk percentages are well below what happens. That goes to sprint 7.
+**Still to do:** put the demo online.
+
 ## Planned
 
 | Sprint | Goal | Done when |
 |---|---|---|
 | 7. Better risk model | Seller history, distance, days since purchase; tuned on past data only | It beats the baselines on most replay dates, or we report that it does not |
-| 9. Deploy and monitor | Docker, hosted demo, logs, traces, drift alerts | A fresh machine can run it from the guide |
 | 10. Client integration | Mock warehouse system, second data format, runbook | A second dataset works without changing core code |
 | 11. Portfolio launch | Case study, demo video, proposal template | Published and reviewed |

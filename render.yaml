@@ -1,0 +1,14 @@
+# Public demo on Render's free plan: made-up data, no passwords, no secrets to set.
+services:
+  - type: web
+    name: warehouse-copilot-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT                       # where the container listens
+        value: "8000"
+      - key: WAREHOUSE_HTTPS            # Render provides HTTPS in front
+        value: "1"
+      - key: WAREHOUSE_ALLOW_HOSTS
+        value: "*.onrender.com"

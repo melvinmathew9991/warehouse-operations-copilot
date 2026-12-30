@@ -18,7 +18,7 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 
 | Item | Status |
 |---|---|
-| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 144 tests pass, ruff clean.** |
+| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 155 tests pass, ruff clean.** |
 | Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
 | LLM planner (Ollama) | **Run** on three local models, on one laptop (RTX 4060, 8 GB). CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
@@ -79,10 +79,41 @@ Accounts, requests and the audit log are kept in `data/warehouse_web.sqlite`, se
 - **Accounts:** Argon2id passwords, 30-minute idle and 12-hour session limits, five failed logins per 15 minutes, form tokens.
 - **Measured on real data, one laptop:** 8 users at once, 240 page loads, no errors or mixed-up orders; 95% of pages within
   0.22 s. Assistant answers took 0.6-1.1 s, asked one at a time.
-- **Local use only.** It listens on this computer without HTTPS. Hosting comes in sprint 9.
+- **Local by default.** It listens on this computer only. To put it on a network, run it behind an HTTPS proxy with
+  `--host 0.0.0.0 --https --allow-host <public name>`.
 - **Says what it could not use:** a second state, an unknown place, a date, a number of days or more than 25 results is named
   above the answer. While the web app runs it keeps the model in GPU memory; Ollama frees it within 10 minutes of stopping.
 - `pip install -e ".[browser]"` adds the real-browser tests (`tests/test_browser.py`), which use installed Edge or Chrome.
+
+### Docker
+
+```bash
+docker build -t warehouse-copilot . && docker run --rm -p 127.0.0.1:8000:8000 warehouse-copilot   # demo on made-up data
+```
+With your own data in `data/raw`, and accounts and requests kept in a Docker volume:
+```bash
+docker compose run --rm app user add ana --role analyst
+docker compose run --rm app user add leo --role lead
+docker compose up                                                 # then open http://localhost:8000
+```
+It uses Ollama on the same computer if it is running. CI builds the image and logs in to both setups on every push
+(`scripts/smoke.py`). Package versions are fixed in `requirements.lock`; to refresh them, install the project in a clean
+`python:3.12-slim` container and save `pip freeze`.
+
+**Public demo** (`web --demo`): made-up orders, no passwords, typed notes are not kept, wiped daily, keyword rules only.
+`render.yaml` sets it up on Render's free plan. Under that plan's limits (512 MB, 0.1 CPU) it uses about 210 MB and takes
+54 s to wake up.
+
+### Logs and monitoring
+
+The web app writes one JSON line per request and per assistant question to `data/logs/web.jsonl` (`--log -` for the screen):
+time taken, LLM or backup rules, and the kind of thing it could not use, joined by a trace ID. Questions, notes, user names
+and order IDs are never logged. At startup it logs which data and model are running.
+
+```bash
+warehouse-copilot monitor --raw data/raw --trained-on 2018-01-01 --as-of 2018-03-19 --weeks 4
+```
+compares recent orders with the training data and raises alerts. It uses only what was known on each day. See the results below.
 
 ### Replay a past date
 
@@ -116,6 +147,38 @@ Replay check: open orders not yet due on each date, scored with that day's model
 | 2018-08-01 | 1,834 | 8.0% | 0.60 | 16.9% | LightGBM |
 
 **Expect about 0.6-0.7 in use**: this is the more realistic test, and on two of the four dates a simple baseline beat LightGBM. Orders never delivered are left out of it.
+
+## Results: monitoring
+
+A model trained to 1 January 2018 was checked every week to August, without retraining. The alert limits and scoring rules were set
+on 2017 and [committed](https://github.com/melvinmathew9991/warehouse-operations-copilot/commit/e99ea3d) before 2018 was looked at.
+A "bad week" is one where at least 23.3% of open orders later missed their promise (twice the 2017 median).
+
+| Signal | Bad weeks caught, of 6 | False alert weeks, of 31 |
+|---|---|---|
+| Fewer orders arriving within 14 days | 6 | 8 |
+| More promises missed | 4 | 8 |
+| Surge of orders | 0 | 2 |
+| Input drift (PSI) | 0 | 2 |
+| Risk-score drift (PSI) | 0 | 0 |
+| **Any alert** | **6** | **14** |
+
+- **It warns, but too often.** An alert was on in 22 of 31 weeks, so catching all six is less impressive than it looks. The limits
+  were not changed afterwards: that would need new data to test on.
+- **Standard drift checks missed every bad week.** The orders looked normal; the deliveries had slowed down.
+- **The risk percentages cannot be trusted as percentages.** In March 2018 the model predicted about 5% late and 8-15% were. The
+  ranking is weak too: AUC 0.50-0.75 from week to week. Both are for sprint 7.
+- The six bad weeks are one episode (5 March to 9 April 2018), so this is one test, not six.
+
+**Several people asking the assistant at once** (one laptop, RTX 4060, no pauses between questions; `evals/load_test.py`):
+
+| People | Typical answer | 95% within | Answered by the backup rules |
+|---|---|---|---|
+| 1 | 0.9 s | 1.1 s | 0 of 32 |
+| 4 | 3.2 s | 3.6 s | 0 of 32 |
+| 8 | 5.0 s | 5.1 s | 15 of 32 |
+
+About four people can ask at the same moment. Beyond that, the 5-second limit hands questions to the rules, and the answer says so.
 
 ## Results: understanding requests
 
