@@ -1,7 +1,17 @@
 # Sprint log
 
 Sprints 1-4 were organised into sprints afterwards and entered Git as one baseline commit. From sprint 5, each sprint
-has its own branch and pull request.
+was built on its own branch and merged through a pull request. The public repository was recreated on 31 December 2026, so
+pull requests 1-5 named in the merge commits are not visible in it.
+
+## Status on 31 December 2026
+
+The code for sprints 1-6, 8 and 9 is on `main` and CI passes. Sprints 8 and 9 each have one step left.
+
+Next, in this order:
+1. Put the demo online with `render.yaml`, test it, and add the link to the README (closes sprint 9).
+2. Run the user test with one to three people, using [the test sheet](05-user-test.md), and fix what stops them (closes sprint 8).
+3. Plan sprint 7, including the risk percentages that are too low. This does not have to wait for the user test.
 
 ## Delivered
 
@@ -33,7 +43,7 @@ Replies are also checked against the raw data.
 **Changed from the plan:** LLM first with rules as backup, not rules first, because the rules can be confidently wrong.
 **Left open:** small test set, no date filter.
 
-## Current
+## Built, one step left each
 
 ### Sprint 8: Client-ready app (moved ahead of sprint 7)
 Web app with logins, two roles, order pages, assistant, approvals and an audit log. Moved forward because it fixes the
@@ -49,13 +59,13 @@ The benchmark is unchanged (76/80 and 30/30, from saved replies), so it does not
 **Known limit:** the assistant is tested in English only; one Portuguese question was misread.
 **Still to do:** watch one to three people use it without help.
 
-### Sprint 9: Deploy and monitor (started before sprint 8's user test, on a branch on top of it)
+### Sprint 9: Deploy and monitor (built before sprint 8's user test)
 Docker image and compose file checked in CI, public demo mode, JSON logs with trace IDs, a `monitor` command and a load test.
 **Result:** alerts caught all 6 bad weeks of 2018 but 14 of 31 weeks were false alerts; standard drift checks caught none.
 Four people can ask the assistant at once; with 8, half the answers fall back to the rules. 155 tests.
 **Found on the way:** if no orders at all arrived in time, the first version of the monitor raised no alert. Fixed.
 The risk percentages are well below what happens. That goes to sprint 7.
-**Still to do:** put the demo online.
+**Still to do:** put the demo online. The Render settings are ready; it has not been deployed.
 
 ## Planned
 
