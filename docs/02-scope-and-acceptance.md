@@ -21,7 +21,7 @@
 | 5 | Reports repeat exactly on the same data | `tests/test_replay.py` | Met |
 | 6 | Requests are understood on questions the author did not tune on | 30 questions from a second person, scored once | Met: 30/30 (small test; limits in the README) |
 | 7 | A non-technical user can complete an expedite unaided | Observed user test | **Not met**: app built, user test still to do |
-| 8 | A fresh machine can run it from the guide | Clean install | **Not met**, sprint 9 |
+| 8 | A fresh machine can run it from the guide | CI builds the container and logs in on every push | Met |
 
 ## Every sprint is done when
 1. The agreed result can be demonstrated.

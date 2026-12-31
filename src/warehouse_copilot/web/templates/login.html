@@ -1,9 +1,20 @@
 {% extends "base.html" %}{% block title %}Log in{% endblock %}
 {% block main %}
+{% if demo %}
+<form method="post" action="/demo" class="card login">
+  <h1>Warehouse Copilot</h1>
+  <p>Public demo on <strong>made-up orders</strong>. Everyone shares it, and it is wiped every day.</p>
+  <button name="role" value="analyst">Enter as analyst</button>
+  <p class="help">Find late orders, ask the assistant and request that an order is expedited.</p>
+  <button name="role" value="lead">Enter as shift lead</button>
+  <p class="help">Approve or reject requests. To see the whole flow, request as analyst, log out, then decide as shift lead.</p>
+</form>
+{% else %}
 <form method="post" class="card login">
   <h1>Warehouse Copilot</h1>
   <label>User name<input name="username" value="{{ username or '' }}" autocomplete="username" required autofocus></label>
   <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <button>Log in</button>
 </form>
+{% endif %}
 {% endblock %}

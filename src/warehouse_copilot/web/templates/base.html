@@ -19,7 +19,7 @@
   </nav>
   <form method="post" action="/logout" class="who">{{ csrf() }}<span>{{ user.username }}, {{ roles[user.role] }}</span><button class="quiet">Log out</button></form>
 </header>
-<p class="asof">Demo data as of <strong>{{ as_of }}</strong></p>
+<p class="asof">{{ "Public demo, made-up orders" if demo else "Demo data" }} as of <strong>{{ as_of }}</strong></p>
 {% endif %}
 <main id="main">
 {% if error %}<p class="note bad" role="alert">{{ error[0]|upper }}{{ error[1:] }}</p>{% endif %}

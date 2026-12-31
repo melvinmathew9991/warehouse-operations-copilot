@@ -16,10 +16,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from . import tools
-from .planner import Plan, RulePlanner
+from .planner import MAX_QUERY_CHARS, Plan, RulePlanner
 from .state import AppContext
-
-MAX_QUERY_CHARS = 500
 
 
 class S(TypedDict, total=False):

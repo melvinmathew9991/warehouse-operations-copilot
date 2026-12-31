@@ -144,15 +144,23 @@ class Store:
                 # people sometimes type a password in the name box, so unknown names are not kept in the log
                 self._log(db, u["username"] if u else "(unknown)", "login failed")
             else:
-                token, now = secrets.token_urlsafe(32), _now().isoformat()
                 db.execute("delete from login_failures where username = ?", (username,))
-                db.execute("delete from sessions where created_at < ?", ((_now() - LONGEST).isoformat(),))
-                db.execute("insert into sessions values (?,?,?,?,?)",
-                           (_sha(token), u["username"], secrets.token_urlsafe(32), now, now))
-                self._log(db, u["username"], "login")
+                token = self._new_session(db, u["username"])
         if not ok:
             raise StoreError("Wrong user name or password.")
         return token
+
+    def _new_session(self, db, username: str) -> str:
+        token, now = secrets.token_urlsafe(32), _now().isoformat()
+        db.execute("delete from sessions where created_at < ?", ((_now() - LONGEST).isoformat(),))
+        db.execute("insert into sessions values (?,?,?,?,?)", (_sha(token), username, secrets.token_urlsafe(32), now, now))
+        self._log(db, username, "login")
+        return token
+
+    def open_session(self, username: str) -> str:
+        """Sign in without a password. Only the public demo does this."""
+        with self._db(write=True) as db:
+            return self._new_session(db, username)
 
     def session(self, token: str | None) -> dict | None:
         """{username, role, csrf} for a live session. The role is read fresh on every request."""
