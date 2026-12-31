@@ -3,7 +3,8 @@
 ## In scope
 - Order data pipeline, late-delivery risk model, chat assistant, approval step, read-only MCP server
 - Replay of past dates, to test the tool as it would have been used
-- Planned: live LLM, web app with logins, deployment, monitoring, a second data source
+- Local LLM for understanding requests, web app with logins, Docker image, monitoring
+- Still to do: public demo online, better risk model, a second data source
 
 ## Out of scope
 - Contacting carriers: an expedite is recorded, not sent
@@ -20,7 +21,7 @@
 | 4 | The model is used only when it beats the simple baselines | `report` command and tests | Met |
 | 5 | Reports repeat exactly on the same data | `tests/test_replay.py` | Met |
 | 6 | Requests are understood on questions the author did not tune on | 30 questions from a second person, scored once | Met: 30/30 (small test; limits in the README) |
-| 7 | A non-technical user can complete an expedite unaided | Observed user test | **Not met**: app built, user test still to do |
+| 7 | A non-technical user can complete an expedite unaided | Observed user test | **Not met**: app and test sheet (`docs/05-user-test.md`) ready, test not run yet |
 | 8 | A fresh machine can run it from the guide | CI builds the container and logs in on every push | Met |
 
 ## Every sprint is done when

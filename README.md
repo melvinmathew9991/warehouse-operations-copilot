@@ -12,7 +12,7 @@ must have a human in the loop.
 the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and unzip the CSVs into `data/raw/` (git-ignored).
 
 **Project documents** (simulated client engagement): [brief](docs/01-client-brief.md) ·
-[scope and acceptance](docs/02-scope-and-acceptance.md) · [risks](docs/03-risks-and-assumptions.md) · [sprint log](docs/04-sprint-log.md)
+[scope and acceptance](docs/02-scope-and-acceptance.md) · [risks](docs/03-risks-and-assumptions.md) · [sprint log and current status](docs/04-sprint-log.md) · [user test sheet](docs/05-user-test.md)
 
 ## What was actually run, and what was not (read this first)
 
@@ -102,7 +102,7 @@ It uses Ollama on the same computer if it is running. CI builds the image and lo
 
 **Public demo** (`web --demo`): made-up orders, no passwords, typed notes are not kept, wiped daily, keyword rules only.
 `render.yaml` sets it up on Render's free plan. Under that plan's limits (512 MB, 0.1 CPU) it uses about 210 MB and takes
-54 s to wake up.
+54 s to wake up. The public demo is not online yet.
 
 ### Logs and monitoring
 
@@ -219,7 +219,7 @@ no date filter, so "late this week" is answered with all-time figures, and the a
 5. **Conformal coverage assumes exchangeability** between calibration products and new ones. A new category breaks that, and the interval will be too tight.
 6. **"Expedite" only writes a row** to an `actions` table. It does not call any carrier. There is no concept of cost or capacity.
 7. **Risk factors are rules, not model attributions.** `explain_order` lists plain-language factors beside the score; it does not use SHAP.
-8. **Repeat expedites are refused**, including when two approvals for one order are pending together. The approver name is self-declared, not authenticated.
+8. **Repeat expedites are refused**, including when two approvals for one order are pending together. In the terminal chat the approver name is self-declared; in the web app the approver is a logged-in shift lead.
 9. **Reports used to change between runs.** DuckDB returned rows in no fixed order, so the random splits differed. Queries are now ordered and a test checks that reports repeat exactly.
 10. **Undelivered orders are not in the delay model's training data.** Lost or abandoned orders have no delivery date, so the late rate is understated.
 11. **"Late" was wrong at first.** Promised dates are stored as midnight, so 1,292 orders delivered on the promised day counted as late (8.1% instead of 6.8%). Fixing it lowered the holdout AUC from 0.748 to 0.720.
