@@ -18,8 +18,8 @@ the Kaggle CLI (`kaggle datasets download -d olistbr/brazilian-ecommerce`) and u
 
 | Item | Status |
 |---|---|
-| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 155 tests pass, ruff clean.** |
-| Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests still use the fixture only. The loader raises `DataError` if a file/column is missing. |
+| Mart build, imputation, delay model, planner, LangGraph agent, approval gate, SQLite persistence, eval harness, MCP server | **Run on a SYNTHETIC fixture with the real Olist file layout and column names. 155 tests pass, ruff clean.** CI runs 147 of them; the other 8 need the real Olist files (5) or a browser (3), and pass on the author's laptop. |
+| Real Olist data | **Run**: mart, both models, replay, rule-planner chat and eval. The automated tests use the fixture, except 5 that recompute answers from the real files when they are present. The loader raises `DataError` if a file/column is missing. |
 | LLM planner (Ollama) | **Run** on three local models, on one laptop (RTX 4060, 8 GB). CI uses mocked replies only. |
 | MCP server | Tool registration and one in-process call are tested automatically. Connected once, by hand, to the MCP SDK's stdio client: listing and calling tools worked. Never used from a desktop client; tool errors reach the client without their reason. |
 | Tracing | Each run returns a per-node trace in its state. **No Langfuse/OpenTelemetry integration was built.** |
